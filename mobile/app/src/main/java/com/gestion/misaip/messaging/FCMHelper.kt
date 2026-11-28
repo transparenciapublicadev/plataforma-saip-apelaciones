@@ -31,7 +31,10 @@ object FCMHelper {
         onTokenReceived: (String) -> Unit,
         onError: (Exception) -> Unit = { Log.e(TAG, "Error obteniendo token", it) }
     ) {
-        FirebaseMessaging.getInstance().token
+        // getToken sigue siendo el token de registro que usa el envío.
+        // register()/onRegistered entregan el ID de instalación y desactivan esta API.
+        val registro = @Suppress("DEPRECATION") FirebaseMessaging.getInstance().token
+        registro
             .addOnCompleteListener { task ->
                 if (task.isSuccessful) {
                     val token = task.result

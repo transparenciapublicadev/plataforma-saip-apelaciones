@@ -1,22 +1,23 @@
 package com.gestion.misaip.data
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.util.Log
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
 import com.gestion.misaip.core.network.datasource.TokenStorage
+import java.io.File
 
 /**
- * Almacenamiento seguro de credenciales usando EncryptedSharedPreferences.
+ * Almacenamiento cifrado de credenciales.
  * Permite guardar accesos para ciudadano y funcionario por separado.
  * Implementa TokenStorage para JWT tokens del backend REST.
  */
-class CredentialStorage(context: Context) : TokenStorage {
+class CredentialStorage(
+    context: Context,
+    private val onStoreDiscarded: () -> Unit = {}
+) : TokenStorage {
 
     private val appContext = context.applicationContext
 
-    private val prefs: SharedPreferences = createSafePreferences()
+    private val prefs: KeystoreCredentialPreferences = openStore()
 
     companion object {
         private const val TAG = "CredentialStorage"
@@ -38,60 +39,105 @@ class CredentialStorage(context: Context) : TokenStorage {
 
         // FCM Cache
         private const val KEY_CACHED_FCM_TOKEN = "cached_fcm_token"
+        private const val KEY_LEGACY_MIGRATED = "legacy_migrated"
+        private const val LEGACY_KEYSET_FILE = "_androidx_security_crypto_encrypted_prefs_keyset__"
+        private val PASSWORD_KEYS = setOf(KEY_CIUDADANO_PASS, KEY_FUNCIONARIO_PASS)
     }
 
-    private fun createSafePreferences(): SharedPreferences {
+    private fun openStore(): KeystoreCredentialPreferences {
         return try {
-            createEncryptedPreferences()
-        } catch (firstError: Exception) {
-            Log.e(TAG, "EncryptedSharedPreferences fallo en primer intento", firstError)
-            limpiarArchivosEncriptados()
-            try {
-                createEncryptedPreferences()
-            } catch (secondError: Exception) {
-                Log.e(TAG, "EncryptedSharedPreferences fallo tras limpieza. Almacenamiento seguro no disponible", secondError)
-                throw IllegalStateException(
-                    "No se pudo inicializar el almacenamiento cifrado de credenciales",
-                    secondError
-                )
+            val store = KeystoreCredentialPreferences.create(appContext, onStoreDiscarded)
+            migrateLegacyPreferences(store)
+            store
+        } catch (error: Exception) {
+            Log.e(TAG, "No se pudo inicializar el almacenamiento cifrado", error)
+            throw IllegalStateException(
+                "No se pudo inicializar el almacenamiento cifrado de credenciales",
+                error
+            )
+        }
+    }
+
+    private fun migrateLegacyPreferences(store: KeystoreCredentialPreferences) {
+        if (store.getBoolean(KEY_LEGACY_MIGRATED, false)) {
+            deleteLegacyFiles()
+            return
+        }
+        if (!legacyFileExists()) {
+            store.edit().putBoolean(KEY_LEGACY_MIGRATED, true).commit()
+            return
+        }
+        try {
+            val editor = store.edit()
+            copyLegacyValues(editor)
+            editor.putBoolean(KEY_LEGACY_MIGRATED, true)
+            if (!editor.commit()) {
+                Log.e(TAG, "No se pudo conservar el almacenamiento cifrado anterior")
+                return
+            }
+            deleteLegacyFiles()
+        } catch (error: Exception) {
+            Log.e(TAG, "No se pudo leer el almacenamiento cifrado anterior. Se inicia vacío.", error)
+            deleteLegacyFiles()
+            store.edit().putBoolean(KEY_LEGACY_MIGRATED, true).commit()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun copyLegacyValues(editor: KeystoreCredentialPreferences.Editor) {
+        val legacy = androidx.security.crypto.EncryptedSharedPreferences.create(
+            appContext,
+            PREFS_FILE_NAME,
+            androidx.security.crypto.MasterKey.Builder(appContext)
+                .setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM)
+                .build(),
+            androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+        legacy.all.forEach { (key, value) ->
+            if (key in PASSWORD_KEYS) return@forEach
+            when (value) {
+                is String -> editor.putString(key, value)
+                is Boolean -> editor.putBoolean(key, value)
+                is Long -> editor.putLong(key, value)
+                is Int -> editor.putLong(key, value.toLong())
             }
         }
     }
 
-    private fun createEncryptedPreferences(): SharedPreferences {
-        return EncryptedSharedPreferences.create(
-            appContext,
-            PREFS_FILE_NAME,
-            MasterKey.Builder(appContext)
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                .build(),
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
+    private fun legacyFileExists(): Boolean {
+        val file = File(appContext.applicationInfo.dataDir, "shared_prefs/$PREFS_FILE_NAME.xml")
+        return file.exists()
     }
 
-    private fun limpiarArchivosEncriptados() {
+    private fun deleteLegacyFiles() {
         appContext.deleteSharedPreferences(PREFS_FILE_NAME)
-        appContext.deleteSharedPreferences("_androidx_security_crypto_encrypted_prefs_keyset__")
+        appContext.deleteSharedPreferences(LEGACY_KEYSET_FILE)
+        KeystoreCredentialPreferences.deleteLegacyMasterKey()
+    }
+
+    init {
+        prefs.edit()
+            .remove(KEY_CIUDADANO_PASS)
+            .remove(KEY_FUNCIONARIO_PASS)
+            .commit()
     }
 
     // ═══════════════════════════════════════════
     // Ciudadano
     // ═══════════════════════════════════════════
 
-    fun guardarCiudadano(dni: String, contrasena: String) {
+    fun guardarCiudadano(identificador: String) {
         prefs.edit()
-            .putString(KEY_CIUDADANO_DNI, dni)
-            .putString(KEY_CIUDADANO_PASS, contrasena)
+            .putString(KEY_CIUDADANO_DNI, identificador)
+            .remove(KEY_CIUDADANO_PASS)
             .putBoolean(KEY_CIUDADANO_SAVED, true)
             .apply()
     }
 
-    fun obtenerCiudadano(): Pair<String, String>? {
+    fun obtenerCiudadano(): String? {
         if (!prefs.getBoolean(KEY_CIUDADANO_SAVED, false)) return null
-        val dni = prefs.getString(KEY_CIUDADANO_DNI, "") ?: ""
-        val pass = prefs.getString(KEY_CIUDADANO_PASS, "") ?: ""
-        return if (dni.isNotEmpty()) Pair(dni, pass) else null
+        return prefs.getString(KEY_CIUDADANO_DNI, "")?.takeIf { it.isNotBlank() }
     }
 
     fun tieneCiudadanoGuardado(): Boolean = prefs.getBoolean(KEY_CIUDADANO_SAVED, false)
@@ -108,19 +154,17 @@ class CredentialStorage(context: Context) : TokenStorage {
     // Funcionario / Entidad / TTAIP / Admin
     // ═══════════════════════════════════════════
 
-    fun guardarFuncionario(usuario: String, contrasena: String) {
+    fun guardarFuncionario(identificador: String) {
         prefs.edit()
-            .putString(KEY_FUNCIONARIO_USER, usuario)
-            .putString(KEY_FUNCIONARIO_PASS, contrasena)
+            .putString(KEY_FUNCIONARIO_USER, identificador)
+            .remove(KEY_FUNCIONARIO_PASS)
             .putBoolean(KEY_FUNCIONARIO_SAVED, true)
             .apply()
     }
 
-    fun obtenerFuncionario(): Pair<String, String>? {
+    fun obtenerFuncionario(): String? {
         if (!prefs.getBoolean(KEY_FUNCIONARIO_SAVED, false)) return null
-        val user = prefs.getString(KEY_FUNCIONARIO_USER, "") ?: ""
-        val pass = prefs.getString(KEY_FUNCIONARIO_PASS, "") ?: ""
-        return if (user.isNotEmpty()) Pair(user, pass) else null
+        return prefs.getString(KEY_FUNCIONARIO_USER, "")?.takeIf { it.isNotBlank() }
     }
 
     fun tieneFuncionarioGuardado(): Boolean = prefs.getBoolean(KEY_FUNCIONARIO_SAVED, false)

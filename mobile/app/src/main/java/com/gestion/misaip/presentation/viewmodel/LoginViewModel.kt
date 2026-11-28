@@ -62,13 +62,12 @@ class LoginViewModel(
         val funcionario = credentialStorage.obtenerFuncionario()
 
         val isCitizenApp = AppRolePolicy.isCitizenApp
-        val savedCredentials = if (isCitizenApp) ciudadano else funcionario
 
         _uiState.value = LoginUiState(
-            dni = if (isCitizenApp) ciudadano?.first ?: "" else "",
-            contrasena = savedCredentials?.second ?: "",
-            usuario = if (isCitizenApp) "" else funcionario?.first ?: "",
-            recordarAcceso = savedCredentials != null,
+            dni = if (isCitizenApp) ciudadano.orEmpty() else "",
+            contrasena = "",
+            usuario = if (isCitizenApp) "" else funcionario.orEmpty(),
+            recordarAcceso = if (isCitizenApp) !ciudadano.isNullOrBlank() else !funcionario.isNullOrBlank(),
             esCiudadano = isCitizenApp
         )
     }
@@ -84,14 +83,14 @@ class LoginViewModel(
             return
         }
 
-        // Al cambiar de tab, cargar credenciales guardadas del tipo correspondiente
-        val saved = if (esCiudadano) credentialStorage.obtenerCiudadano() else credentialStorage.obtenerFuncionario()
+        val ciudadano = credentialStorage.obtenerCiudadano()
+        val funcionario = credentialStorage.obtenerFuncionario()
         _uiState.value = _uiState.value.copy(
             esCiudadano = esCiudadano,
-            dni = if (esCiudadano) (credentialStorage.obtenerCiudadano()?.first ?: "") else _uiState.value.dni,
-            usuario = if (!esCiudadano) (credentialStorage.obtenerFuncionario()?.first ?: "") else _uiState.value.usuario,
-            contrasena = saved?.second ?: "",
-            recordarAcceso = saved != null,
+            dni = if (esCiudadano) ciudadano.orEmpty() else _uiState.value.dni,
+            usuario = if (!esCiudadano) funcionario.orEmpty() else _uiState.value.usuario,
+            contrasena = "",
+            recordarAcceso = if (esCiudadano) !ciudadano.isNullOrBlank() else !funcionario.isNullOrBlank(),
             errorDni = null,
             errorUsuario = null,
             errorContrasena = null
@@ -178,9 +177,9 @@ class LoginViewModel(
                         // Guardar o borrar credenciales según la preferencia del usuario
                         if (state.recordarAcceso) {
                             if (state.esCiudadano) {
-                                credentialStorage.guardarCiudadano(state.dni, state.contrasena)
+                                credentialStorage.guardarCiudadano(state.dni)
                             } else {
-                                credentialStorage.guardarFuncionario(state.usuario, state.contrasena)
+                                credentialStorage.guardarFuncionario(state.usuario)
                             }
                         } else {
                             if (state.esCiudadano) {

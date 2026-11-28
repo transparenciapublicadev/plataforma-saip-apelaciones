@@ -35,7 +35,7 @@ class PushTokenSyncCoordinator(
      * que adjunta las cabeceras de autorización de la sesión activa (Bearer Token / Cookie).
      */
     fun registrarEnSegundoPlano(token: String) {
-        // Guardar siempre el token más reciente en caché local (EncryptedSharedPreferences)
+        // Guardar siempre el token más reciente en el almacenamiento cifrado local
         credentialStorage.saveCachedFcmToken(token)
 
         // Si el usuario no ha iniciado sesión, no realizamos la llamada de red.
