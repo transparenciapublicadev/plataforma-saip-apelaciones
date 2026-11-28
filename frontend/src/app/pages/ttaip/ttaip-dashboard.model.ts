@@ -1,5 +1,5 @@
 import { PanelApelacion as Apelacion } from '../../models/panel-query.model';
-import { CalendarioConfig, PLAZO_META_POR_CLAVE, PlazoClave, habilesEntre, recepcionEfectiva, sumarHabiles } from '../../models/calendario.model';
+import { CalendarioConfig, PLAZO_META_POR_CLAVE, PlazoClave, diasHabilesVigentes, recepcionEfectiva, sumarHabiles } from '../../models/calendario.model';
 
 export type StageKey = 'todos' | 'elevacion' | 'calificacion1' | 'subsanacion' | 'calificacion2' | 'resolucion' | 'notificaciones' | 'cumplimiento' | 'resueltos' | 'otras';
 
@@ -93,6 +93,8 @@ export interface PlazoStatusResult {
   efectivos: number;
   informado: boolean;
   vencido: boolean;
+  /** El saldo local vale 1: la columna dice «Hoy» sin reinterpretar un 1 del servidor. */
+  venceHoy?: boolean;
   limite: string | null;
 }
 
@@ -142,8 +144,11 @@ export function computePlazoStatus(ap: Apelacion, s: StageMeta, hoyISO: string, 
   const saldo = saldoDesdeIngreso(recordedDate(recepcion), s.plazoDias, cfg, hoyISO);
   if (!saldo) return { restantes: 0, pct: 0, tone: 'ok', suspendido: 0, efectivos: 0, informado: false, vencido: false, limite: null };
   const tone = saldo.vencido || saldo.restantes <= 1 ? 'critical' : saldo.restantes <= 2 ? 'warn' : 'ok';
-  const pct = Math.min(100, (saldo.transcurridos / s.plazoDias) * 100);
-  return { restantes: saldo.restantes, pct, tone, suspendido: 0, efectivos: saldo.transcurridos, informado: true, vencido: saldo.vencido, limite: saldo.limite };
+  const pct = (saldo.consumidos / s.plazoDias) * 100;
+  return {
+    restantes: saldo.restantes, pct, tone, suspendido: 0, efectivos: saldo.consumidos,
+    informado: true, vencido: saldo.vencido, venceHoy: saldo.restantes === 1, limite: saldo.limite,
+  };
 }
 
 export function diasBaseResolucion(ap: Apelacion): number {
@@ -171,8 +176,9 @@ function saldoDesdeIngreso(fecha: string | null, dias: number, cfg: CalendarioCo
   if (!cfg || dias <= 0 || !fecha || !/^\d{4}-\d{2}-\d{2}/.test(hoy)) return null;
   const inicio = recepcionEfectiva(fecha.slice(0, 10), cfg);
   const limite = sumarHabiles(inicio, dias, cfg);
-  const transcurridos = habilesEntre(inicio, hoy, cfg);
-  return { transcurridos, restantes: habilesEntre(hoy, limite, cfg), vencido: hoy > limite, limite };
+  const restantes = diasHabilesVigentes(inicio, limite, hoy, cfg);
+  const consumidos = Math.min(dias, Math.max(0, dias - restantes));
+  return { consumidos, restantes, vencido: restantes <= 0, limite };
 }
 
 export function clockText(ap: Apelacion): string {

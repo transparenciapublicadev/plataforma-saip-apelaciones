@@ -359,13 +359,14 @@ export class TtaipDashboardComponent implements OnInit, OnDestroy {
       const { dias } = plazoPendiente(item.apelacion, item.stage);
       return dias ? `${dias} días háb.` : 'Pendiente';
     }
-    if (item.status.vencido) return 'Vencido';
+    if (item.status.vencido || item.status.restantes < 0) return 'Vencido';
+    if (item.status.venceHoy) return 'Hoy';
     return item.status.restantes === 0 ? 'Hoy' : `${item.status.restantes}d`;
   }
   plazoListaCaption(item: { status: PlazoStatusResult; apelacion: Apelacion; stage: StageMeta }): string {
     if (!item.status.informado) return plazoPendiente(item.apelacion, item.stage).motivo;
-    if (item.status.vencido) return 'plazo vencido';
-    if (item.status.restantes === 0) return 'vence hoy';
+    if (item.status.vencido || item.status.restantes < 0) return 'plazo vencido';
+    if (item.status.venceHoy || item.status.restantes === 0) return 'vence hoy';
     return item.status.suspendido > 0 ? 'efectivos' : 'restantes';
   }
   fechaLimiteVisible(item: { status: PlazoStatusResult; apelacion: Apelacion }): string | null {
