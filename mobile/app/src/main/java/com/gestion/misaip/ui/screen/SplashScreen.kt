@@ -154,7 +154,7 @@ private fun SplashContent() {
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
-                        text = "SAIP",
+                        text = "Yaiku",
                         color = BrandRed,
                         fontSize = 34.sp,
                         fontWeight = FontWeight.Black,
@@ -166,7 +166,7 @@ private fun SplashContent() {
             Spacer(modifier = Modifier.height(28.dp))
 
             Text(
-                text = "SAIP Perú",
+                text = "Yaiku",
                 color = Color.White,
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Bold,

@@ -117,7 +117,7 @@ fun NotificationPermissionGateScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "Para continuar en MiSAIP debes habilitar notificaciones. Es un requisito para avisos de respuestas, plazos y resoluciones TTAIP en tiempo real.",
+                    text = "Para continuar en Yaiku debes habilitar notificaciones. Es un requisito para avisos de respuestas, plazos y resoluciones TTAIP en tiempo real.",
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
