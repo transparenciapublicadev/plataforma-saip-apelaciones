@@ -34,8 +34,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Handshake inicial del token FCM en el arranque del dispositivo
-        FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+        // getToken sigue siendo el token de registro que usa el envío.
+        // register()/onRegistered entregan el ID de instalación y desactivan esta API.
+        val registro = @Suppress("DEPRECATION") FirebaseMessaging.getInstance().token
+        registro.addOnCompleteListener { task ->
             if (task.isSuccessful) {
                 val token = task.result
                 if (token != null) {

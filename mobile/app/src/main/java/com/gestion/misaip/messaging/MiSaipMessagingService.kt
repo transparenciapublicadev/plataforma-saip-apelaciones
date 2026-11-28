@@ -45,6 +45,8 @@ class MiSaipMessagingService : FirebaseMessagingService(), KoinComponent {
         }
     }
 
+    // onRegistered entrega el ID de instalación, no el token de registro que usa el envío.
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun onNewToken(token: String) {
         Log.d(TAG, "Token FCM renovado")
         pushTokenSyncCoordinator.registrarEnSegundoPlano(token)

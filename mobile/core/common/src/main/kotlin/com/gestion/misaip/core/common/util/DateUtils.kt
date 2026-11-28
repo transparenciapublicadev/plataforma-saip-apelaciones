@@ -10,8 +10,9 @@ import java.util.*
  */
 object DateUtils {
 
-    private val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale("es", "PE"))
-    private val dateTimeFormat = SimpleDateFormat("dd MMM yyyy HH:mm", Locale("es", "PE"))
+    private val localePeru = Locale.Builder().setLanguage("es").setRegion("PE").build()
+    private val dateFormat = SimpleDateFormat("dd MMM yyyy", localePeru)
+    private val dateTimeFormat = SimpleDateFormat("dd MMM yyyy HH:mm", localePeru)
     private val isoFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
     /**
