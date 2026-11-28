@@ -9,7 +9,11 @@ plugins {
 
 android {
     namespace = "com.gestion.misaip"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.gestion.misaip"

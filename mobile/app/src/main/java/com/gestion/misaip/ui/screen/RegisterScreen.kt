@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -18,8 +19,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gestion.misaip.presentation.viewmodel.RegisterEvent
@@ -82,6 +81,11 @@ private fun RegisterContent(
     onRegistrar: () -> Unit
 ) {
     val focusManager = LocalFocusManager.current
+    val contrasenaState = rememberSyncedTextFieldState(uiState.contrasena, onContrasenaChanged)
+    val confirmarState = rememberSyncedTextFieldState(
+        uiState.confirmarContrasena,
+        onConfirmarContrasenaChanged
+    )
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -175,14 +179,13 @@ private fun RegisterContent(
             )
             Spacer(modifier = Modifier.height(8.dp))
 
-            OutlinedTextField(
-                value = uiState.contrasena,
-                onValueChange = onContrasenaChanged,
+            OutlinedSecureTextField(
+                state = contrasenaState,
                 label = { Text("Contraseña") },
                 isError = uiState.errorContrasena != null,
                 supportingText = uiState.errorContrasena?.let { { Text(it) } },
-                visualTransformation = if (uiState.contrasenaVisible) VisualTransformation.None
-                                       else PasswordVisualTransformation(),
+                textObfuscationMode = if (uiState.contrasenaVisible) TextObfuscationMode.Visible
+                                      else TextObfuscationMode.Hidden,
                 trailingIcon = {
                     IconButton(onClick = onToggleContrasena) {
                         Icon(
@@ -191,25 +194,30 @@ private fun RegisterContent(
                         )
                     }
                 },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
-                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (uiState.contrasenaVisible) KeyboardType.PasswordVisible
+                                   else KeyboardType.Password,
+                    imeAction = ImeAction.Next
+                ),
+                onKeyboardAction = { focusManager.moveFocus(FocusDirection.Down) },
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(8.dp))
 
-            OutlinedTextField(
-                value = uiState.confirmarContrasena,
-                onValueChange = onConfirmarContrasenaChanged,
+            OutlinedSecureTextField(
+                state = confirmarState,
                 label = { Text("Confirmar contraseña") },
                 isError = uiState.errorConfirmarContrasena != null,
                 supportingText = uiState.errorConfirmarContrasena?.let { { Text(it) } },
-                visualTransformation = if (uiState.contrasenaVisible) VisualTransformation.None
-                                       else PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                singleLine = true,
+                textObfuscationMode = if (uiState.contrasenaVisible) TextObfuscationMode.Visible
+                                      else TextObfuscationMode.Hidden,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (uiState.contrasenaVisible) KeyboardType.PasswordVisible
+                                   else KeyboardType.Password,
+                    imeAction = ImeAction.Done
+                ),
+                onKeyboardAction = { focusManager.clearFocus() },
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth()
             )

@@ -25,6 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
@@ -40,6 +41,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -64,8 +66,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -140,6 +140,7 @@ private fun LoginContent(
     onRegistro: () -> Unit
 ) {
     val focusManager = LocalFocusManager.current
+    val contrasenaState = rememberSyncedTextFieldState(uiState.contrasena, onContrasenaChanged)
     val isCitizenApp = AppRolePolicy.isCitizenApp
     val roleLabel = AppRolePolicy.roleLabel
 
@@ -313,16 +314,15 @@ private fun LoginContent(
                 }
 
                 // Campo Contraseña
-                OutlinedTextField(
-                    value = uiState.contrasena,
-                    onValueChange = onContrasenaChanged,
+                OutlinedSecureTextField(
+                    state = contrasenaState,
                     label = { Text("Contraseña") },
                     placeholder = { Text("Ingrese su contraseña") },
                     leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                     isError = uiState.errorContrasena != null,
                     supportingText = uiState.errorContrasena?.let { { Text(it) } },
-                    visualTransformation = if (uiState.contrasenaVisible) VisualTransformation.None
-                                           else PasswordVisualTransformation(),
+                    textObfuscationMode = if (uiState.contrasenaVisible) TextObfuscationMode.Visible
+                                          else TextObfuscationMode.Hidden,
                     trailingIcon = {
                         IconButton(onClick = onToggleContrasena) {
                             Icon(
@@ -334,16 +334,14 @@ private fun LoginContent(
                         }
                     },
                     keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
+                        keyboardType = if (uiState.contrasenaVisible) KeyboardType.PasswordVisible
+                                       else KeyboardType.Password,
                         imeAction = ImeAction.Done
                     ),
-                    keyboardActions = KeyboardActions(
-                        onDone = {
-                            focusManager.clearFocus()
-                            onIniciarSesion()
-                        }
-                    ),
-                    singleLine = true,
+                    onKeyboardAction = {
+                        focusManager.clearFocus()
+                        onIniciarSesion()
+                    },
                     shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.fillMaxWidth()
                 )
