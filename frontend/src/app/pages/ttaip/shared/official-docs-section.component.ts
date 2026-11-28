@@ -157,10 +157,10 @@ export interface DocEntry {
                 <span class="eyebrow">Sala colegiada <span style="color: var(--brand-600)">*</span></span>
                 <div class="flex gap-2">
                   @for (sala of salas; track sala.id) {
-                    <button
-                      type="button"
+                  <button
+                    type="button"
                       (click)="seleccionarSala(entry.localId, sala.id)"
-                      class="flex-1 rounded-md py-2 text-[13px] font-medium transition-all"
+                    class="flex-1 rounded-md py-2 text-[13px] font-medium transition-all"
                       [style.background]="entry.sala === sala.id ? 'var(--brand-subtle)' : 'var(--card)'"
                       [style.border]="'1.5px solid ' + (entry.sala === sala.id ? 'var(--brand-700)' : 'var(--border)')"
                       [style.color]="entry.sala === sala.id ? 'var(--brand-700)' : 'var(--muted-foreground)'"
@@ -212,8 +212,8 @@ export interface DocEntry {
                 </button>
               }
             }
-          </div>
-        }
+            </div>
+          }
 
         <div class="rounded-lg p-3 flex flex-wrap items-end gap-3" style="background: var(--muted); border: 1px dashed var(--border)">
           <label class="flex flex-col gap-1 min-w-[200px] flex-1">

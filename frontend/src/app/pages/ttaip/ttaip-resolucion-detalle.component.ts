@@ -143,13 +143,13 @@ export class TtaipResolucionDetalleComponent implements OnInit, OnDestroy {
   get tabs(): { id: DetailTab; label: string }[] {
     const tribunal = this.rolInstitucional();
     return [
-      { id: 'apelacion', label: 'Apelación' },
+    { id: 'apelacion', label: 'Apelación' },
       ...(tribunal && this.requiereRecepcion() ? [{ id: 'subsanacion' as const, label: 'Subsanación' }] : []),
       { id: 'subprocesos', label: tribunal ? 'Descargos y cumplimiento' : 'Requerimientos del Tribunal' },
       ...(tribunal ? [{ id: 'requerimientos' as const, label: 'Requerimientos del administrado y de la entidad' }] : []),
-      { id: 'notificaciones', label: 'Notificaciones' },
+    { id: 'notificaciones', label: 'Notificaciones' },
       { id: 'adjuntos', label: 'Documentos del expediente' },
-    ];
+  ];
   }
 
   private readonly routeExpediente = signal<string>('');
