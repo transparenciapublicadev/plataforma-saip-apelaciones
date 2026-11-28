@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MiSAIP</string>
+    <string name="app_name">Yaiku</string>
 
     <!-- Tab Navigation Labels -->
     <string name="tab_home">Inicio</string>
@@ -104,7 +104,7 @@
     <string name="crear_cuenta">Crear Cuenta</string>
 
     <!-- Canales de notificación -->
-    <string name="channel_general_name">Notificaciones MiSAIP</string>
+    <string name="channel_general_name">Notificaciones Yaiku</string>
     <string name="channel_general_desc">Notificaciones generales del sistema SAIP</string>
     <string name="channel_saip_name">Solicitudes SAIP</string>
     <string name="channel_saip_desc">Nuevas solicitudes, respuestas y cambios de estado</string>
@@ -254,7 +254,7 @@
     <string name="admin_seccion_actividad">Actividad Reciente</string>
     <string name="admin_entidades_vacio">No hay entidades con solicitudes</string>
     <string name="admin_actividad_vacio">No hay actividad registrada</string>
-    <string name="admin_export_ok">Archivo guardado en Descargas/MiSAIP</string>
+    <string name="admin_export_ok">Archivo guardado en Descargas/Yaiku</string>
     <string name="admin_export_error">No se pudo generar el archivo</string>
     <string name="admin_no_datos_export">No hay datos para exportar</string>
     <string name="admin_respondidas_format">%1$d respondidas</string>
@@ -284,7 +284,7 @@
     <string name="notif_panel_admin">Panel Administrativo</string>
     <string name="notif_panel_admin_msg">Acceda al panel de administración para gestionar el sistema.</string>
     <string name="notif_sistema_operativo">Sistema Operativo</string>
-    <string name="notif_sistema_operativo_msg">El sistema MiSAIP se encuentra operando con normalidad.</string>
+    <string name="notif_sistema_operativo_msg">Yaiku se encuentra operando con normalidad.</string>
     <string name="notif_monitoreo_activo">Monitoreo Activo</string>
     <string name="notif_monitoreo_activo_msg">Las solicitudes y apelaciones están siendo procesadas correctamente.</string>
 

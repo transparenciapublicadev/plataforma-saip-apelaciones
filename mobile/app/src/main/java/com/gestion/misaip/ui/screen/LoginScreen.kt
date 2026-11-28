@@ -193,7 +193,7 @@ private fun LoginContent(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
-                                text = "SAIP",
+                                text = "Yaiku",
                                 color = BrandRed,
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.Black,
@@ -203,7 +203,7 @@ private fun LoginContent(
                     }
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
-                        text = "SAIP Perú",
+                        text = "Yaiku",
                         color = Color.White,
                         fontSize = 26.sp,
                         fontWeight = FontWeight.Bold,

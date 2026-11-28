@@ -297,7 +297,7 @@ class NotificationsViewModel(
             NotificacionItem(
                 id = 2,
                 titulo = "Sistema Operativo",
-                mensaje = "El sistema MiSAIP se encuentra operando con normalidad.",
+                mensaje = "Yaiku se encuentra operando con normalidad.",
                 fecha = formatearFecha(System.currentTimeMillis()),
                 tipo = "info",
                 leida = false

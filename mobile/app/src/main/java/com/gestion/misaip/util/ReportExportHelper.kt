@@ -64,7 +64,7 @@ object ReportExportHelper {
         return try {
             val document = PdfDocument()
             val timestamp = fechaArchivo.format(Date())
-            val fileName = "MiSAIP_Reporte_General_$timestamp.pdf"
+            val fileName = "Yaiku_Reporte_General_$timestamp.pdf"
 
             // Página 1: Resumen ejecutivo
             var pageNumber = 1
@@ -98,7 +98,7 @@ object ReportExportHelper {
         return try {
             val document = PdfDocument()
             val timestamp = fechaArchivo.format(Date())
-            val fileName = "MiSAIP_Solicitudes_$timestamp.pdf"
+            val fileName = "Yaiku_Solicitudes_$timestamp.pdf"
 
             // Paginación: ~20 solicitudes por página
             val pageSize = 20
@@ -134,7 +134,7 @@ object ReportExportHelper {
         return try {
             val document = PdfDocument()
             val timestamp = fechaArchivo.format(Date())
-            val fileName = "MiSAIP_Apelaciones_$timestamp.pdf"
+            val fileName = "Yaiku_Apelaciones_$timestamp.pdf"
 
             val pageSize = 18
             val chunks = apelaciones.chunked(pageSize)
@@ -205,10 +205,10 @@ object ReportExportHelper {
     fun exportarReporteGeneralCSV(context: Context, state: AdminDashboardUiState): String? {
         return try {
             val timestamp = fechaArchivo.format(Date())
-            val fileName = "MiSAIP_Reporte_General_$timestamp.xls"
+            val fileName = "Yaiku_Reporte_General_$timestamp.xls"
 
             val sb = StringBuilder()
-            sb.append(htmlHeader("Reporte General — Sistema MiSAIP", "Reporte General"))
+            sb.append(htmlHeader("Reporte General — Sistema Yaiku", "Reporte General"))
             sb.append("<p>Generado: ${fechaFormato.format(Date())}</p>")
 
             // Resumen Ejecutivo
@@ -287,7 +287,7 @@ object ReportExportHelper {
     fun exportarSolicitudesCSV(context: Context, solicitudes: List<Solicitud>): String? {
         return try {
             val timestamp = fechaArchivo.format(Date())
-            val fileName = "MiSAIP_Solicitudes_$timestamp.xls"
+            val fileName = "Yaiku_Solicitudes_$timestamp.xls"
 
             val sb = StringBuilder()
             sb.append(htmlHeader("Listado de Solicitudes SAIP (${solicitudes.size} registros)", "Solicitudes"))
@@ -326,7 +326,7 @@ object ReportExportHelper {
     fun exportarApelacionesCSV(context: Context, apelaciones: List<Apelacion>): String? {
         return try {
             val timestamp = fechaArchivo.format(Date())
-            val fileName = "MiSAIP_Apelaciones_$timestamp.xls"
+            val fileName = "Yaiku_Apelaciones_$timestamp.xls"
 
             val sb = StringBuilder()
             sb.append(htmlHeader("Listado de Apelaciones TTAIP (${apelaciones.size} registros)", "Apelaciones"))
@@ -391,7 +391,7 @@ object ReportExportHelper {
 
         // Header con fondo rojo
         canvas.drawRect(0f, 0f, 595f, 70f, paintBg)
-        canvas.drawText("REPORTE GENERAL — SISTEMA MiSAIP", 30f, 30f, paintTitle)
+        canvas.drawText("REPORTE GENERAL — SISTEMA Yaiku", 30f, 30f, paintTitle)
         paintTitle.textSize = 11f
         canvas.drawText("Generado: ${fechaFormato.format(Date())}", 30f, 50f, paintTitle)
         paintTitle.textSize = 18f
@@ -495,7 +495,7 @@ object ReportExportHelper {
         // Pie de página
         canvas.drawLine(30f, 800f, 565f, 800f, paintLine)
         paintSubtitle.textSize = 8f
-        canvas.drawText("MiSAIP — Sistema de Acceso a la Información Pública • Página 1", 30f, 820f, paintSubtitle)
+        canvas.drawText("Yaiku — Sistema de Acceso a la Información Pública • Página 1", 30f, 820f, paintSubtitle)
     }
 
     private fun dibujarPaginaEntidades(canvas: Canvas, state: AdminDashboardUiState) {
@@ -551,7 +551,7 @@ object ReportExportHelper {
 
         // Pie de página
         canvas.drawLine(30f, 800f, 565f, 800f, paintLine)
-        canvas.drawText("MiSAIP — Sistema de Acceso a la Información Pública • Página 2", 30f, 820f, paintSubtitle)
+        canvas.drawText("Yaiku — Sistema de Acceso a la Información Pública • Página 2", 30f, 820f, paintSubtitle)
     }
 
     private fun dibujarPaginaSolicitudes(
@@ -615,7 +615,7 @@ object ReportExportHelper {
 
         // Pie de página
         canvas.drawLine(20f, 800f, 575f, 800f, paintLine)
-        canvas.drawText("MiSAIP • Página $pagina de $totalPaginas", 20f, 820f, paintSubtitle)
+        canvas.drawText("Yaiku • Página $pagina de $totalPaginas", 20f, 820f, paintSubtitle)
     }
 
     private fun dibujarPaginaApelaciones(
@@ -683,7 +683,7 @@ object ReportExportHelper {
 
         // Pie de página
         canvas.drawLine(20f, 800f, 575f, 800f, paintLine)
-        canvas.drawText("MiSAIP • Página $pagina de $totalPaginas", 20f, 820f, paintSubtitle)
+        canvas.drawText("Yaiku • Página $pagina de $totalPaginas", 20f, 820f, paintSubtitle)
     }
 
     // =========================================================================
@@ -705,7 +705,7 @@ object ReportExportHelper {
             val contentValues = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, fileName)
                 put(MediaStore.Downloads.MIME_TYPE, mimeType)
-                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/MiSAIP")
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Yaiku")
             }
             val uri = context.contentResolver.insert(
                 MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues
@@ -718,7 +718,7 @@ object ReportExportHelper {
         } else {
             // API < 29: Acceso directo
             @Suppress("DEPRECATION")
-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "MiSAIP")
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Yaiku")
             if (!dir.exists()) dir.mkdirs()
             val file = File(dir, fileName)
             FileOutputStream(file).use { fos ->
@@ -737,7 +737,7 @@ object ReportExportHelper {
             val contentValues = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, fileName)
                 put(MediaStore.Downloads.MIME_TYPE, MIME_EXCEL)
-                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/MiSAIP")
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Yaiku")
             }
             val uri = context.contentResolver.insert(
                 MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues
@@ -753,7 +753,7 @@ object ReportExportHelper {
             fileName
         } else {
             @Suppress("DEPRECATION")
-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "MiSAIP")
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Yaiku")
             if (!dir.exists()) dir.mkdirs()
             val file = File(dir, fileName)
             FileOutputStream(file).use { fos ->

@@ -19,9 +19,6 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        // REST API base URL — configurable via gradle.properties o local.properties
-        buildConfigField("String", "REST_BASE_URL", "\"${project.findProperty("REST_BASE_URL") ?: "http://10.0.2.2:8080/"}\"")
     }
 
     flavorDimensions += "role"
@@ -30,7 +27,7 @@ android {
         create("ciudadano") {
             dimension = "role"
             applicationId = "com.gestion.misaip.ciudadano"
-            resValue("string", "app_name", "MiSAIP Ciudadano")
+            resValue("string", "app_name", "Yaiku Administrado")
             buildConfigField("String", "APP_ROLE", "\"CIUDADANO\"")
             buildConfigField("Boolean", "PUBLIC_DISTRIBUTION", "true")
         }
@@ -38,7 +35,7 @@ android {
         create("funcionario") {
             dimension = "role"
             applicationId = "com.gestion.misaip.funcionario"
-            resValue("string", "app_name", "MiSAIP Funcionario")
+            resValue("string", "app_name", "Yaiku Funcionario")
             buildConfigField("String", "APP_ROLE", "\"FUNCIONARIO\"")
             buildConfigField("Boolean", "PUBLIC_DISTRIBUTION", "false")
         }
@@ -46,7 +43,7 @@ android {
         create("ttaip") {
             dimension = "role"
             applicationId = "com.gestion.misaip.ttaip"
-            resValue("string", "app_name", "MiSAIP TTAIP")
+            resValue("string", "app_name", "Yaiku TTAIP")
             buildConfigField("String", "APP_ROLE", "\"TTAIP\"")
             buildConfigField("Boolean", "PUBLIC_DISTRIBUTION", "false")
         }
@@ -59,9 +56,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            buildConfigField("String", "REST_BASE_URL", "\"https://yaiku-api.azurewebsites.net/\"")
         }
         debug {
             isMinifyEnabled = false
+            buildConfigField("String", "REST_BASE_URL", "\"${project.findProperty("REST_BASE_URL") ?: "http://10.0.2.2:8080/"}\"")
         }
     }
 
