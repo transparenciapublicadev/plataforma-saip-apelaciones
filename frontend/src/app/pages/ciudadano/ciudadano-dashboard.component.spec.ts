@@ -13,7 +13,9 @@ import { SolicitudService } from '../../services/solicitud.service';
 import { AuthService } from '../../services/auth.service';
 import { GuidedTourService } from '../../core/guided-tour/guided-tour.service';
 import { PanelSolicitud as Solicitud, PanelPage, PanelQuery } from '../../models/panel-query.model';
-import { esHabil, hoyLima, PLAZO_META_POR_CLAVE, sumarDias } from '../../models/calendario.model';
+import {
+  diasHabilesVigentes, esHabil, hoyLima, PLAZO_META_POR_CLAVE, recepcionEfectiva, sumarDias, sumarHabiles,
+} from '../../models/calendario.model';
 
 try {
   getTestBed().initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -116,24 +118,81 @@ describe('Panel ciudadano — inicio acreditado de subsanación TTAIP', () => {
   });
 
   it('informa la subsanación registrada y el plazo de la segunda calificación', () => {
-    const c = TestBed.createComponent(CiudadanoDashboardComponent).componentInstance;
-    const segunda = {
-      id: 4, expediente: 'SAIP-2026-10008', estado: 'DENEGADA', entidadNombre: 'Entidad sintética',
-      asunto: 'Solicitud sintética', fechaPresentacion: '2026-11-01',
-      apelacion: { id: 8, expediente: '00004-2026-JUS/TTAIP', estado: 'EN_CALIFICACION_2', recepcionSubsanacion: hoyLima() },
-    } as unknown as Solicitud;
-    c.todasSolicitudes.set([segunda]);
-    c.selectedSolicitudId.set(4);
-    expect(c.ubicacionTramite(segunda).label).toBe('En segunda calificación');
-    expect(c.filaUrgencia(segunda)).toMatchObject({
-      value: PLAZO_META_POR_CLAVE.TTAIP_CALIFICACION_2.porDefecto,
-      unit: 'días hábiles para la segunda calificación',
-    });
-    expect(c.accionPrincipal()?.titulo).toBe('El Tribunal califica su subsanación');
-    expect(c.timelinePrincipal().map(paso => paso.label)).toEqual(expect.arrayContaining(['Subsanación presentada', 'Segunda calificación']));
-    const sinFecha = { ...segunda, apelacion: { ...segunda.apelacion!, recepcionSubsanacion: null } } as Solicitud;
-    expect(c.filaUrgencia(sinFecha)).toMatchObject({ value: 'En curso', unit: 'segunda calificación' });
-    expect(c.timelinePrincipal().map(paso => paso.label)).not.toContain('Tribunal - En Calificacion 2');
+    vi.useFakeTimers();
+    try {
+      const mediodiaLima = (dia: string) => new Date(`${dia}T17:00:00.000Z`); // 12:00 America/Lima
+      const plazo = PLAZO_META_POR_CLAVE.TTAIP_CALIFICACION_2.porDefecto;
+      const c = TestBed.createComponent(CiudadanoDashboardComponent).componentInstance;
+      const segunda = (recepcion: string) => ({
+        id: 4, expediente: 'SAIP-2026-10008', estado: 'DENEGADA', entidadNombre: 'Entidad sintética',
+        asunto: 'Solicitud sintética', fechaPresentacion: '2026-11-01',
+        apelacion: { id: 8, expediente: '00004-2026-JUS/TTAIP', estado: 'EN_CALIFICACION_2', recepcionSubsanacion: recepcion },
+      } as unknown as Solicitud);
+      const urgenciaA = (recepcion: string, instante: Date) => {
+        vi.setSystemTime(instante);
+        const s = segunda(recepcion);
+        c.todasSolicitudes.set([s]);
+        c.selectedSolicitudId.set(4);
+        return c.filaUrgencia(s);
+      };
+
+      vi.setSystemTime(mediodiaLima('2026-11-27'));
+      const viernes = segunda('2026-11-27');
+      c.todasSolicitudes.set([viernes]);
+      c.selectedSolicitudId.set(4);
+      expect(c.ubicacionTramite(viernes).label).toBe('En segunda calificación');
+      expect(c.filaUrgencia(viernes)).toMatchObject({
+        value: plazo,
+        unit: 'días hábiles para la segunda calificación',
+        tone: 'var(--info)',
+      });
+      expect(c.accionPrincipal()?.titulo).toBe('El Tribunal califica su subsanación');
+      expect(c.timelinePrincipal().map(paso => paso.label)).toEqual(expect.arrayContaining(['Subsanación presentada', 'Segunda calificación']));
+
+      for (const dia of ['2026-11-28', '2026-07-23'] as const) {
+        const ancla = recepcionEfectiva(dia);
+        expect(diasHabilesVigentes(ancla, sumarHabiles(ancla, plazo), dia)).toBe(plazo);
+        expect(urgenciaA(dia, mediodiaLima(dia))).toMatchObject({
+          value: plazo, unit: 'días hábiles para la segunda calificación',
+        });
+      }
+
+      const anclaViernes = recepcionEfectiva('2026-11-27');
+      const limite = sumarHabiles(anclaViernes, plazo);
+      expect(diasHabilesVigentes(anclaViernes, limite, '2026-11-30')).toBe(plazo);
+      expect(urgenciaA(anclaViernes, mediodiaLima('2026-11-30'))).toMatchObject({
+        value: plazo, unit: 'días hábiles para la segunda calificación',
+      });
+
+      expect(diasHabilesVigentes(anclaViernes, limite, limite)).toBe(1);
+      expect(urgenciaA(anclaViernes, mediodiaLima(limite))).toMatchObject({
+        value: 'Último día',
+        unit: 'de la segunda calificación',
+        tone: 'var(--brand-700)',
+      });
+
+      const diaTrasVencer = sumarDias(limite, 1);
+      expect(diasHabilesVigentes(anclaViernes, limite, diaTrasVencer)).toBe(-1);
+      expect(urgenciaA(anclaViernes, mediodiaLima(diaTrasVencer))).toMatchObject({
+        value: 'Plazo vencido',
+        unit: 'segunda calificación pendiente',
+        tone: 'var(--warning)',
+      });
+
+      expect(urgenciaA('2026-11-27', new Date('2026-11-28T04:59:00.000Z'))).toMatchObject({ value: plazo });
+      expect(hoyLima()).toBe('2026-11-27');
+
+      const sabadoAncla = recepcionEfectiva('2026-11-28');
+      expect(diasHabilesVigentes(sabadoAncla, sumarHabiles(sabadoAncla, plazo), '2026-11-28')).toBe(plazo);
+      expect(urgenciaA('2026-11-28', new Date('2026-11-28T05:00:00.000Z'))).toMatchObject({ value: plazo });
+      expect(hoyLima()).toBe('2026-11-28');
+
+      const sinFecha = { ...viernes, apelacion: { ...viernes.apelacion!, recepcionSubsanacion: null } } as Solicitud;
+      expect(c.filaUrgencia(sinFecha)).toMatchObject({ value: 'En curso', unit: 'segunda calificación' });
+      expect(c.timelinePrincipal().map(paso => paso.label)).not.toContain('Tribunal - En Calificacion 2');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('mantiene el buscador de la etapa y reconoce el expediente del Tribunal', () => {

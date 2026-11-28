@@ -6,7 +6,7 @@ import type {
     Prioridad as _Prioridad,
     SemaforoEstado as _SemaforoEstado
 } from '../api/types';
-import { aISO, habilesEntre, hoyLima, sumarDias, sumarHabiles } from './calendario.model';
+import { aISO, diasHabilesVigentes, hoyLima, sumarHabiles } from './calendario.model';
 
 export type EstadoSolicitud = _EstadoSolicitud;
 export type Prioridad = _Prioridad;
@@ -97,10 +97,7 @@ export function tieneHitoDesfavorable(solicitud: Solicitud): boolean {
 export function diasHabilesParaApelar(ancla?: string | null, hoy = hoyLima()): number | null {
     const inicio = aISO(ancla);
     if (!inicio) return null;
-    const limite = sumarHabiles(inicio, 15);
-    if (hoy > limite) return -1;
-    const desde = hoy <= inicio ? inicio : sumarDias(hoy, -1);
-    return habilesEntre(desde, limite);
+    return diasHabilesVigentes(inicio, sumarHabiles(inicio, 15), hoy);
 }
 
 /**
