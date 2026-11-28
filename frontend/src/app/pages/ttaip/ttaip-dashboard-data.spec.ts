@@ -112,9 +112,12 @@ describe('TTAIPDashboard — datos y etapas respaldados', () => {
     const rows = [...f.nativeElement.querySelectorAll('.tribunal-row')].map((node: HTMLElement) => node.textContent);
     const cards = [...f.nativeElement.querySelectorAll('[data-tour="t-pipeline"] button')] as HTMLButtonElement[];
     const card = (label: string) => cards.find(node => node.textContent?.includes(label));
-    expect(rows[0]).toContain('8d');
+    expect(rows[0]).toContain('9d');
     expect(rows[0]).toContain('restantes');
     expect(rows[0]).toContain('límite 23/11/2026');
+    expect(f.componentInstance.queueItems()[0].status).toMatchObject({ restantes: 9, pct: 10, efectivos: 1, tone: 'ok', vencido: false, venceHoy: false });
+    expect(f.componentInstance.queueItems()[1].status).toMatchObject({ restantes: 1, pct: 50, efectivos: 1, tone: 'critical', venceHoy: true });
+    expect(f.componentInstance.riesgo().map(item => item.apelacion.expediente)).toEqual(['EXP-22']);
     expect(rows[0]).not.toContain('10 días háb.');
     expect(rows[0].match(/ingresó/gi)).toHaveLength(1);
     expect(rows[0]).not.toContain('En 2da Calificación');
@@ -141,6 +144,66 @@ describe('TTAIPDashboard — datos y etapas respaldados', () => {
     http.expectNone(panelRequest);
     expect(f.componentInstance.stageKey()).toBe('todos');
   });
+
+  const relojSaldo = [
+    { nombre: 'viernes, segunda calificación', hoy: '2026-11-27', etapa: 'calificacion2', ancla: '2026-11-27', texto: '10d', caption: 'restantes', restantes: 10, pct: 0, efectivos: 0, tone: 'ok' as const, vencido: false, limite: '15/12/2026', enRiesgo: false },
+    { nombre: 'sábado, segunda calificación', hoy: '2026-11-28', etapa: 'calificacion2', ancla: '2026-11-28', texto: '10d', caption: 'restantes', restantes: 10, pct: 0, efectivos: 0, tone: 'ok' as const, vencido: false, limite: '16/12/2026', enRiesgo: false },
+    { nombre: 'feriado, segunda calificación', hoy: '2026-07-23', etapa: 'calificacion2', ancla: '2026-07-23', texto: '10d', caption: 'restantes', restantes: 10, pct: 0, efectivos: 0, tone: 'ok' as const, vencido: false, limite: '13/08/2026', enRiesgo: false },
+    { nombre: 'primer día, segunda calificación', hoy: '2026-11-30', etapa: 'calificacion2', ancla: '2026-11-27', texto: '10d', caption: 'restantes', restantes: 10, pct: 0, efectivos: 0, tone: 'ok' as const, vencido: false, limite: '15/12/2026', enRiesgo: false },
+    { nombre: 'último día, segunda calificación', hoy: '2026-12-15', etapa: 'calificacion2', ancla: '2026-11-27', texto: 'Hoy', caption: 'vence hoy', restantes: 1, pct: 90, efectivos: 9, tone: 'critical' as const, vencido: false, limite: '15/12/2026', enRiesgo: true },
+    { nombre: 'vencido, segunda calificación', hoy: '2026-12-16', etapa: 'calificacion2', ancla: '2026-11-27', texto: 'Vencido', caption: 'plazo vencido', restantes: -1, pct: 100, efectivos: 10, tone: 'critical' as const, vencido: true, limite: '15/12/2026', enRiesgo: true },
+    { nombre: 'viernes, elevación', hoy: '2026-11-27', etapa: 'elevacion', ancla: '2026-11-27', texto: '2d', caption: 'restantes', restantes: 2, pct: 0, efectivos: 0, tone: 'warn' as const, vencido: false, limite: '01/12/2026', enRiesgo: false },
+    { nombre: 'sábado, elevación', hoy: '2026-11-28', etapa: 'elevacion', ancla: '2026-11-28', texto: '2d', caption: 'restantes', restantes: 2, pct: 0, efectivos: 0, tone: 'warn' as const, vencido: false, limite: '02/12/2026', enRiesgo: false },
+    { nombre: 'feriado, elevación', hoy: '2026-07-23', etapa: 'elevacion', ancla: '2026-07-23', texto: '2d', caption: 'restantes', restantes: 2, pct: 0, efectivos: 0, tone: 'warn' as const, vencido: false, limite: '31/07/2026', enRiesgo: false },
+    { nombre: 'primer día, elevación', hoy: '2026-11-30', etapa: 'elevacion', ancla: '2026-11-27', texto: '2d', caption: 'restantes', restantes: 2, pct: 0, efectivos: 0, tone: 'warn' as const, vencido: false, limite: '01/12/2026', enRiesgo: false },
+    { nombre: 'último día, elevación', hoy: '2026-12-01', etapa: 'elevacion', ancla: '2026-11-27', texto: 'Hoy', caption: 'vence hoy', restantes: 1, pct: 50, efectivos: 1, tone: 'critical' as const, vencido: false, limite: '01/12/2026', enRiesgo: true },
+    { nombre: 'vencido, elevación', hoy: '2026-12-02', etapa: 'elevacion', ancla: '2026-11-27', texto: 'Vencido', caption: 'plazo vencido', restantes: -1, pct: 100, efectivos: 2, tone: 'critical' as const, vencido: true, limite: '01/12/2026', enRiesgo: true },
+  ];
+
+  it.each(relojSaldo)('saldo vigente con reloj fijo: $nombre', caso => {
+    const f = page();
+    f.componentInstance.hoyISO.set(caso.hoy);
+    calendario({ TTAIP_ELEVACION: 2, TTAIP_CALIFICACION_2: 10 });
+    const ancla = caso.etapa === 'calificacion2'
+      ? { estado: 'EN_CALIFICACION_2', recepcionSubsanacion: caso.ancla, fechaApelacion: caso.ancla }
+      : { estado: 'PENDIENTE_ELEVACION', fechaApelacion: caso.ancla };
+    reply([row(ancla)]);
+    f.detectChanges();
+    const item = f.componentInstance.queueItems()[0];
+    const fila = f.nativeElement.querySelector('.tribunal-row') as HTMLElement;
+    expect(fila.textContent).toContain(caso.texto);
+    expect(fila.textContent).toContain(caso.caption);
+    expect(fila.textContent).toContain(`límite ${caso.limite}`);
+    expect(item.status).toMatchObject({
+      restantes: caso.restantes, pct: caso.pct, efectivos: caso.efectivos, tone: caso.tone,
+      vencido: caso.vencido, informado: true, venceHoy: caso.restantes === 1, limite: caso.limite.split('/').reverse().join('-'),
+    });
+    expect(f.componentInstance.riesgo()).toHaveLength(caso.enRiesgo ? 1 : 0);
+    expect((fila.querySelector('.fila-plazo .h-full') as HTMLElement).style.width).toBe(`${caso.pct}%`);
+    expect((fila.querySelector('.fila-plazo .font-display') as HTMLElement).style.color).toBe(f.componentInstance.toneColor(caso.tone));
+    expect(f.componentInstance.filtered().map(entry => entry.apelacion.id)).toEqual([21]);
+  });
+
+  it('el saldo no reordena la cola: un vencido detrás de un plazo abierto sigue segundo', () => {
+    const f = page();
+    f.componentInstance.hoyISO.set('2026-12-02');
+    calendario({ TTAIP_ELEVACION: 2, TTAIP_CALIFICACION_2: 10 });
+    reply([
+      row({ estado: 'EN_CALIFICACION_2', fechaApelacion: '2026-11-27', recepcionSubsanacion: '2026-11-27' }),
+      row({ id: 22, expediente: 'EXP-22', estado: 'PENDIENTE_ELEVACION', fechaApelacion: '2026-11-27' }),
+    ]);
+    f.detectChanges();
+    const filas = [...f.nativeElement.querySelectorAll('.tribunal-row')] as HTMLElement[];
+    expect(filas.map(fila => fila.textContent)).toEqual([
+      expect.stringContaining('8d'),
+      expect.stringContaining('Vencido'),
+    ]);
+    expect(f.componentInstance.filtered().map(item => item.apelacion.id)).toEqual([21, 22]);
+    expect(f.componentInstance.riesgo().map(item => item.apelacion.id)).toEqual([22]);
+    expect(f.componentInstance.queueItems()[0].status).toMatchObject({ restantes: 8, pct: 20, efectivos: 2, tone: 'ok' });
+    expect(f.componentInstance.queueItems()[1].status).toMatchObject({ restantes: -1, pct: 100, efectivos: 2, tone: 'critical', vencido: true });
+  });
+
   it('muestra una primera calificación vencida según el reloj del servidor', () => {
     const f = page();
     f.componentInstance.hoyISO.set('2026-11-11');
