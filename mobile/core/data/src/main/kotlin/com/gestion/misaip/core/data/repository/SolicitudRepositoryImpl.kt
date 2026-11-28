@@ -377,7 +377,7 @@ class SolicitudRepositoryImpl(
                             queries.deleteSolicitudById(entity.id)
                             guardarSolicitudLocal(solicitudRemota, sincronizado = true, pendienteSubida = false)
                         }
-                    } else {
+                    } else if (solicitud.estado == EstadoSolicitud.EN_REVISION) {
                         remoteDataSource.actualizarSolicitud(solicitud)
                     }
                     true

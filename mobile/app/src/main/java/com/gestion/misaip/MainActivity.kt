@@ -6,22 +6,26 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.gestion.misaip.config.AppRolePolicy
 import com.gestion.misaip.core.domain.model.TipoUsuario
+import com.gestion.misaip.core.domain.usecase.auth.GetUsuarioActualUseCase
 import com.gestion.misaip.navigation.*
 import com.gestion.misaip.ui.screen.*
 import com.gestion.misaip.ui.theme.MiSAIPTheme
 import com.google.firebase.messaging.FirebaseMessaging
 import com.gestion.misaip.messaging.PushTokenSyncCoordinator
 import org.koin.android.ext.android.inject
+import org.koin.compose.koinInject
 
 class MainActivity : ComponentActivity() {
 
@@ -66,6 +70,22 @@ fun MiSAIPNavigation(
 ) {
     val backStack = rememberNavBackStack(Splash)
     var welcomeMessage by remember { mutableStateOf<String?>(null) }
+    var mensajeAcceso by remember { mutableStateOf<String?>(null) }
+    val getUsuarioActual: GetUsuarioActualUseCase = koinInject()
+    val usuarioActual by getUsuarioActual().collectAsStateWithLifecycle(initialValue = null)
+    var huboSesion by remember { mutableStateOf(false) }
+
+    LaunchedEffect(usuarioActual) {
+        if (usuarioActual != null) {
+            huboSesion = true
+            return@LaunchedEffect
+        }
+        if (!huboSesion || esRutaPublica(backStack.lastOrNull())) {
+            return@LaunchedEffect
+        }
+        backStack.clear()
+        backStack.add(Login)
+    }
 
     fun navigateAfterAuth(tipoUsuario: TipoUsuario) {
         if (!AppRolePolicy.isRoleAllowed(tipoUsuario)) {
@@ -111,6 +131,8 @@ fun MiSAIPNavigation(
 
             entry<Login> {
                 LoginScreen(
+                    mensajeInicial = mensajeAcceso,
+                    onMensajeMostrado = { mensajeAcceso = null },
                     onLoginSuccess = { tipoUsuario, _, _, nombreUsuario ->
                         welcomeMessage = "¡Bienvenido $nombreUsuario!"
                         val role = runCatching { TipoUsuario.valueOf(tipoUsuario) }
@@ -127,10 +149,10 @@ fun MiSAIPNavigation(
                 if (AppRolePolicy.allowsPublicRegistration) {
                     RegisterScreen(
                         onNavigateBack = { backStack.removeLastOrNull() },
-                        onRegisterSuccess = { _ ->
-                            // Los ciudadanos registrados siempre van al CitizenDashboard
+                        onCuentaCreada = {
+                            mensajeAcceso = "Cuenta creada. Inicia sesión para continuar."
                             backStack.clear()
-                            backStack.add(CitizenDashboard)
+                            backStack.add(Login)
                         }
                     )
                 } else {
@@ -244,6 +266,10 @@ fun MiSAIPNavigation(
             }
         }
     )
+}
+
+private fun esRutaPublica(ruta: NavKey?): Boolean {
+    return ruta is Splash || ruta is Login || ruta is Onboarding || ruta is Register
 }
 
 private fun dashboardRouteForRole(tipoUsuario: TipoUsuario): NavKey = when (tipoUsuario) {

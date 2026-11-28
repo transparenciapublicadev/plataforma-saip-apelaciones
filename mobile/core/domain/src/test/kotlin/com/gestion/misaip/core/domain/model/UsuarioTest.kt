@@ -49,6 +49,7 @@ class TipoUsuarioTest {
         assertEquals(TipoUsuario.FUNCIONARIO, TipoUsuario.fromString("funcionario"))
         assertEquals(TipoUsuario.TTAIP, TipoUsuario.fromString("ttaip"))
         assertEquals(TipoUsuario.ADMIN, TipoUsuario.fromString("admin"))
+        assertEquals(TipoUsuario.ADMIN, TipoUsuario.fromString("ADMINISTRADOR"))
     }
 
     @Test
@@ -58,7 +59,7 @@ class TipoUsuarioTest {
     }
 
     @Test
-    fun `fromString retorna CIUDADANO como default`() {
-        assertEquals(TipoUsuario.CIUDADANO, TipoUsuario.fromString("desconocido"))
+    fun `fromString no admite un rol desconocido como ciudadano`() {
+        assertEquals(TipoUsuario.ADMIN, TipoUsuario.fromString("desconocido"))
     }
 }

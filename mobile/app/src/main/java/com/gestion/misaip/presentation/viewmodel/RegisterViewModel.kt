@@ -32,7 +32,7 @@ data class RegisterUiState(
 
 sealed class RegisterEvent {
     data class ShowMessage(val message: String) : RegisterEvent()
-    data class NavigateToDashboard(val usuarioId: String) : RegisterEvent()
+    object NavigateToLogin : RegisterEvent()
     object NavigateBack : RegisterEvent()
 }
 
@@ -151,9 +151,7 @@ class RegisterViewModel(
 
                 when (result) {
                     is RegistrarCiudadanoUseCase.RegisterResult.Success -> {
-                        val usuario = result.usuario
-                        _events.emit(RegisterEvent.ShowMessage("¡Bienvenido ${usuario.nombre}!"))
-                        _events.emit(RegisterEvent.NavigateToDashboard(usuarioId = usuario.id))
+                        _events.emit(RegisterEvent.NavigateToLogin)
                     }
                     is RegistrarCiudadanoUseCase.RegisterResult.Error -> {
                         _events.emit(RegisterEvent.ShowMessage(result.mensaje))

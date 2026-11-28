@@ -140,7 +140,7 @@ data class ApelacionResumenRestDto(
             exposicionHechos = "",
             pretension = "",
             fechaPresentacion = parseSummaryDate(fechaApelacion),
-            estado = EstadoApelacion.fromString(estado ?: "EN_CALIFICACION_1"),
+            estado = EstadoApelacion.fromString(estado),
             tipoOrigen = TipoOrigenApelacion.fromString(tipoOrigen),
             datosExternos = numeroSolicitudExterna?.let {
                 DatosApelacionExterna(
@@ -165,7 +165,7 @@ data class ApelacionResumenRestDto(
             entidad = entidadNombre ?: base.entidad,
             entidadId = entidadId?.toString() ?: base.entidadId,
             fechaPresentacion = fechaApelacion?.let(::parseSummaryDate) ?: base.fechaPresentacion,
-            estado = EstadoApelacion.fromString(estado ?: base.estado.name),
+            estado = if (estado.isNullOrBlank()) base.estado else EstadoApelacion.fromString(estado),
             tipoOrigen = TipoOrigenApelacion.fromString(tipoOrigen ?: base.tipoOrigen.name),
             datosExternos = numeroSolicitudExterna?.let {
                 (base.datosExternos ?: DatosApelacionExterna(

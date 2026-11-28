@@ -78,7 +78,7 @@ class ExpedienteTtaipRestDataSourceTest {
     fun `calificacion y subsanacion heredadas confirman backend`() = runTest {
         coEvery { apelacionApi.getByExpediente(any()) } returns ApelacionRestDto(id = 15)
         coEvery { ttaipApi.admitirApelacion(15, any()) } returns ApelacionRestDto(id = 15, estado = "EN_RESOLUCION")
-        coEvery { apelacionApi.presentarSubsanacion(15, any(), any()) } returns ApelacionRestDto(id = 15, estado = "EN_CALIFICACION_2")
+        coEvery { apelacionApi.presentarSubsanacion(15, any()) } returns ApelacionRestDto(id = 15, estado = "EN_CALIFICACION_2")
         val source = ApelacionRestDataSource(apelacionApi, ttaipApi, mockk(relaxed = true), json)
 
         source.calificarApelacion(
@@ -96,7 +96,7 @@ class ExpedienteTtaipRestDataSourceTest {
 
         coVerify(exactly = 1) {
             ttaipApi.admitirApelacion(15, match { it.fundamentos == "Cumple requisitos" })
-            apelacionApi.presentarSubsanacion(15, any(), null)
+            apelacionApi.presentarSubsanacion(15, match { it.fundamentosAdicionales == "Fundamentos corregidos" })
         }
     }
 

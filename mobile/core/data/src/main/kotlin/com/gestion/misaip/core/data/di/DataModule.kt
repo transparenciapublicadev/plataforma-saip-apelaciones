@@ -1,5 +1,6 @@
 package com.gestion.misaip.core.data.di
 
+import com.gestion.misaip.core.data.cache.LocalCacheCleaner
 import com.gestion.misaip.core.data.repository.ApelacionRepositoryImpl
 import com.gestion.misaip.core.data.repository.EntidadPublicaRepositoryImpl
 import com.gestion.misaip.core.data.repository.DispositivoPushRepositoryImpl
@@ -29,6 +30,8 @@ val dataModule = module {
     // REPOSITORIOS
     // ===========================================
 
+    single { LocalCacheCleaner(database = get()) }
+
     single<SolicitudRepository> {
         SolicitudRepositoryImpl(database = get(), remoteDataSource = get())
     }
@@ -38,7 +41,11 @@ val dataModule = module {
     }
 
     single<UsuarioRepository> {
-        UsuarioRepositoryImpl(database = get(), remoteDataSource = get())
+        UsuarioRepositoryImpl(
+            database = get(),
+            remoteDataSource = get(),
+            cacheCleaner = get()
+        )
     }
 
     single<EntidadPublicaRepository> {

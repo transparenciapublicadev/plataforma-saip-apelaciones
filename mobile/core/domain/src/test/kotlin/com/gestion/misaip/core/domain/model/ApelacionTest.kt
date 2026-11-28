@@ -136,7 +136,10 @@ class ApelacionTest {
             EstadoApelacion.EN_SUBSANACION,
             EstadoApelacion.EN_CALIFICACION_2,
             EstadoApelacion.NOTIFICACION_SEGUNDA_CALIFICACION,
-            EstadoApelacion.EN_RESOLUCION
+            EstadoApelacion.EN_RESOLUCION,
+            EstadoApelacion.NOTIFICACION_RESOLUCION_FINAL,
+            EstadoApelacion.EN_CUMPLIMIENTO,
+            EstadoApelacion.NO_RECONOCIDO
         )
         for (estado in noTerminales) {
             assertFalse("$estado no debería ser terminal", crearApelacion(estado = estado).estaResuelta)
@@ -157,8 +160,26 @@ class EstadoApelacionTest {
     }
 
     @Test
-    fun `fromString retorna EN_CALIFICACION_1 como default`() {
-        assertEquals(EstadoApelacion.EN_CALIFICACION_1, EstadoApelacion.fromString("desconocido"))
+    fun `fromString de un valor desconocido no se presenta como otro estado`() {
+        assertEquals(EstadoApelacion.NO_RECONOCIDO, EstadoApelacion.fromString("desconocido"))
+        assertEquals(EstadoApelacion.NO_RECONOCIDO, EstadoApelacion.fromString(" "))
+        assertEquals("Estado no reconocido", EstadoApelacion.NO_RECONOCIDO.toDisplayString())
+    }
+
+    @Test
+    fun `fromString reconoce notificacion final y cumplimiento`() {
+        assertEquals(
+            EstadoApelacion.NOTIFICACION_RESOLUCION_FINAL,
+            EstadoApelacion.fromString("NOTIFICACION_RESOLUCION_FINAL")
+        )
+        assertEquals(
+            "Notificación de la resolución final",
+            EstadoApelacion.NOTIFICACION_RESOLUCION_FINAL.toDisplayString()
+        )
+        assertEquals(EstadoApelacion.EN_CUMPLIMIENTO, EstadoApelacion.fromString("EN_CUMPLIMIENTO"))
+        assertEquals("En cumplimiento", EstadoApelacion.EN_CUMPLIMIENTO.toDisplayString())
+        assertFalse(EstadoApelacion.NOTIFICACION_RESOLUCION_FINAL.isTerminal())
+        assertFalse(EstadoApelacion.EN_CUMPLIMIENTO.isTerminal())
     }
 
     @Test

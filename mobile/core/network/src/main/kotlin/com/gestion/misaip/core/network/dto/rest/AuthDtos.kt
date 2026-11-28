@@ -61,7 +61,7 @@ data class AuthResponse(
     fun toDomain(): Usuario {
         return Usuario(
             id = usuarioId?.toString() ?: "",
-            tipo = TipoUsuario.fromString(tipoUsuario ?: "CIUDADANO"),
+            tipo = TipoUsuario.fromString(tipoUsuario.orEmpty()),
             nombre = nombre ?: "",
             email = email,
             dni = dni,
@@ -69,6 +69,32 @@ data class AuthResponse(
             cargo = cargo,
             entidad = entidadNombre,
             fechaRegistro = System.currentTimeMillis()
+        )
+    }
+}
+
+@Serializable
+data class RegistroAceptadoResponse(
+    val success: Boolean? = null,
+    val mensaje: String? = null,
+    val ciudadanoId: Long? = null,
+    val email: String? = null
+)
+
+@Serializable
+data class PerfilSesionResponse(
+    val usuarioId: Long? = null,
+    val email: String? = null,
+    val tipoUsuario: String? = null,
+    val activo: Boolean? = null
+) {
+    fun toDomain(nombre: String = ""): Usuario {
+        return Usuario(
+            id = usuarioId?.toString().orEmpty(),
+            tipo = TipoUsuario.fromString(tipoUsuario.orEmpty()),
+            nombre = nombre,
+            email = email,
+            fechaRegistro = 0L
         )
     }
 }

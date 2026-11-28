@@ -31,7 +31,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun RegisterScreen(
     onNavigateBack: () -> Unit,
-    onRegisterSuccess: (String) -> Unit,
+    onCuentaCreada: () -> Unit,
     viewModel: RegisterViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -41,7 +41,7 @@ fun RegisterScreen(
         viewModel.events.collect { event ->
             when (event) {
                 is RegisterEvent.ShowMessage -> snackbarHostState.showSnackbar(event.message)
-                is RegisterEvent.NavigateToDashboard -> onRegisterSuccess(event.usuarioId)
+                is RegisterEvent.NavigateToLogin -> onCuentaCreada()
                 is RegisterEvent.NavigateBack -> onNavigateBack()
             }
         }

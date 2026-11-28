@@ -9,6 +9,8 @@ import com.gestion.misaip.core.network.dto.rest.ElevarApelacionRestRequest
 import com.gestion.misaip.core.network.dto.rest.ElevacionApelacionRestDto
 import com.gestion.misaip.core.network.dto.rest.PaginaRestDto
 import com.gestion.misaip.core.network.dto.rest.ApelacionResumenRestDto
+import com.gestion.misaip.core.network.dto.rest.RequerimientoSubsanacionRestDto
+import com.gestion.misaip.core.network.dto.rest.SubsanacionRecepcionRestDto
 import com.gestion.misaip.core.network.dto.rest.SubsanacionRestRequest
 import com.gestion.misaip.core.network.dto.rest.AdmitirElevacionExcepcionalRestRequest
 import retrofit2.http.Body
@@ -98,11 +100,24 @@ interface ApelacionApiService {
         @Body body: Map<String, String>
     ): ApelacionRestDto
 
-    @Multipart
     @POST("api/apelaciones/{id}/subsanacion")
     suspend fun presentarSubsanacion(
         @Path("id") id: Long,
-        @Part("fundamentos") fundamentos: RequestBody,
-        @Part archivo: MultipartBody.Part?
+        @Body request: SubsanacionRestRequest
     ): ApelacionRestDto
+
+    @GET("api/apelaciones/{id}/subsanacion/requerimiento")
+    suspend fun obtenerRequerimientoSubsanacion(
+        @Path("id") id: Long
+    ): RequerimientoSubsanacionRestDto
+
+    @Multipart
+    @POST("api/apelaciones/{apelacionId}/subsanacion/{requerimientoId}/recepcion")
+    suspend fun presentarRecepcionSubsanacion(
+        @Path("apelacionId") apelacionId: Long,
+        @Path("requerimientoId") requerimientoId: Long,
+        @Part("claveOperacion") claveOperacion: RequestBody,
+        @Part("fundamentosAdicionales") fundamentosAdicionales: RequestBody,
+        @Part archivos: MultipartBody.Part
+    ): SubsanacionRecepcionRestDto
 }

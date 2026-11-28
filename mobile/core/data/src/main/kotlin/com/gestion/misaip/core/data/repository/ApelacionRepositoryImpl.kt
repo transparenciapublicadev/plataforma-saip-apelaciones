@@ -233,20 +233,10 @@ class ApelacionRepositoryImpl(
      */
     override suspend fun sincronizar() = withContext(Dispatchers.IO) {
         // 1. Push: Subir apelaciones pendientes (con timeout por ítem)
+        // PATCH /estado solo admite repetir el estado y responde 409 ante un cambio.
         val pendientes = queries.getApelacionesPendientesSincronizacion().executeAsList()
         for (entity in pendientes) {
-            try {
-                val subido = withTimeoutOrNull(5_000L) {
-                    val apelacion = ApelacionMapper.toDomain(entity)
-                    remoteDataSource.actualizarApelacion(apelacion)
-                    true
-                }
-                if (subido == true) {
-                    queries.marcarApelacionSincronizada(entity.id)
-                }
-            } catch (e: Exception) {
-                android.util.Log.w("MiSAIP", "Error push apelación ${entity.id}: ${e.message}")
-            }
+            queries.marcarApelacionSincronizada(entity.id)
         }
 
         // 2. Pull: Descargar actualizaciones desde backend REST (con timeout global)

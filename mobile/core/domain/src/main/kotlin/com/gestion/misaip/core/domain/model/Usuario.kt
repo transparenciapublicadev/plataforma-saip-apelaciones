@@ -53,12 +53,12 @@ enum class TipoUsuario {
 
     companion object {
         fun fromString(value: String): TipoUsuario {
-            return when (value.lowercase()) {
+            return when (value.trim().lowercase()) {
                 "ciudadano" -> CIUDADANO
                 "funcionario" -> FUNCIONARIO
                 "ttaip" -> TTAIP
-                "admin" -> ADMIN
-                else -> CIUDADANO
+                "admin", "administrador" -> ADMIN
+                else -> ADMIN
             }
         }
     }

@@ -58,4 +58,5 @@ dependencies {
 
     // Testing
     testImplementation(libs.bundles.testing)
+    testImplementation(libs.okhttp.mockwebserver)
 }

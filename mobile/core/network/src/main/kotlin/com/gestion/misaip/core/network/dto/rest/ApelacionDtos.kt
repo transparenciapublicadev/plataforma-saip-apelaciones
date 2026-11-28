@@ -57,7 +57,19 @@ data class ComunicarOmisionElevacionRestRequest(
 
 @Serializable
 data class SubsanacionRestRequest(
-    val fundamentos: String
+    val fundamentosAdicionales: String
+)
+
+@Serializable
+data class RequerimientoSubsanacionRestDto(
+    val apelacionId: Long? = null,
+    val requerimientoId: Long
+)
+
+@Serializable
+data class SubsanacionRecepcionRestDto(
+    val recepcionId: Long? = null,
+    val claveOperacion: String? = null
 )
 
 // =============================================
@@ -237,8 +249,9 @@ data class ApelacionRestDto(
  * Mapea el estado del backend al enum del dominio mobile.
  * Ahora los valores son idénticos entre backend y mobile.
  */
+@Suppress("UNUSED_PARAMETER")
 private fun mapEstadoApelacion(estado: String?, resultado: String?): EstadoApelacion {
-    return EstadoApelacion.fromString(estado ?: "EN_CALIFICACION_1")
+    return EstadoApelacion.fromString(estado)
 }
 
 private fun parseApelacionDate(dateStr: String?): Long {
