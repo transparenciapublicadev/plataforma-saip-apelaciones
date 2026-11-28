@@ -46,13 +46,16 @@ private val PUBLIC_AUTH_PATHS = setOf(
  * El backend Spring Boot + JWT es la unica fuente remota de datos; Firebase se
  * conserva solo para Cloud Messaging en el modulo app.
  *
- * @param baseUrl URL base del backend REST. Configurable via gradle.properties / local.properties.
- *   - Emulador: http://10.0.2.2:8080/ (default)
- *   - Dispositivo físico con adb reverse: http://127.0.0.1:8080/
- *   - LAN: http://<host-ip>:8080/
- * @param enableHttpLogging Habilita trazas HTTP basicas solo para diagnostico debug.
+ * @param baseUrl URL base del backend. Debug usa el emulador; release usa la API publicada.
+ * @param enableHttpLogging Trazas HTTP básicas solo en debug. Nunca bodies ni headers.
+ * @param onUnauthorized Limpia token y caché ante 401 de una ruta autenticada. Un 403 no entra aquí.
  */
-fun restNetworkModule(baseUrl: String, enableHttpLogging: Boolean = false) = module {
+fun restNetworkModule(
+    baseUrl: String,
+    enableHttpLogging: Boolean = false,
+    rolAdmitido: String,
+    onUnauthorized: () -> Unit = {}
+) = module {
 
     // ===========================================
     // JSON Serialization
@@ -88,7 +91,15 @@ fun restNetworkModule(baseUrl: String, enableHttpLogging: Boolean = false) = mod
                 } else {
                     original
                 }
-                chain.proceed(request)
+                val response = chain.proceed(request)
+                if (response.code == 401 && path !in PUBLIC_AUTH_PATHS) {
+                    try {
+                        onUnauthorized()
+                    } catch (_: Exception) {
+                        // La respuesta 401 sigue su curso aunque la limpieza local falle.
+                    }
+                }
+                response
             }
 
         if (enableHttpLogging) {
@@ -135,7 +146,12 @@ fun restNetworkModule(baseUrl: String, enableHttpLogging: Boolean = false) = mod
     // ===========================================
 
     single<UsuarioRemoteDataSource> {
-        UsuarioRestDataSource(authApi = get(), tokenStorage = get())
+        UsuarioRestDataSource(
+            authApi = get(),
+            tokenStorage = get(),
+            rolAdmitido = rolAdmitido,
+            logDiagnostics = enableHttpLogging
+        )
     }
 
     single<SolicitudRemoteDataSource> {

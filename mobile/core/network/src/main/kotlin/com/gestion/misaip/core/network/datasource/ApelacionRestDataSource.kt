@@ -25,6 +25,7 @@ import retrofit2.HttpException
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.UUID
 
 /**
  * Implementación REST del datasource de apelaciones.
@@ -181,18 +182,27 @@ class ApelacionRestDataSource(
         fileName: String?,
         mimeType: String?
     ): Apelacion = traducirProblemDetails {
-        val filePart = if (fileBytes != null && fileName != null && mimeType != null) {
-            val requestFile = fileBytes.toRequestBody(mimeType.toMediaTypeOrNull())
-            MultipartBody.Part.createFormData("archivo", fileName, requestFile)
-        } else null
+        if (fileBytes == null) {
+            return@traducirProblemDetails apelacionApi.presentarSubsanacion(
+                id,
+                SubsanacionRestRequest(fundamentosAdicionales = fundamentos)
+            ).toDomain()
+        }
 
-        val fundamentosBody = fundamentos.toRequestBody("text/plain".toMediaTypeOrNull())
-
-        apelacionApi.presentarSubsanacion(
-            id,
-            fundamentosBody,
-            filePart
-        ).toDomain()
+        val requerimiento = apelacionApi.obtenerRequerimientoSubsanacion(id)
+        val texto = "text/plain".toMediaTypeOrNull()
+        apelacionApi.presentarRecepcionSubsanacion(
+            apelacionId = id,
+            requerimientoId = requerimiento.requerimientoId,
+            claveOperacion = UUID.randomUUID().toString().toRequestBody(texto),
+            fundamentosAdicionales = fundamentos.toRequestBody(texto),
+            archivos = MultipartBody.Part.createFormData(
+                "archivos",
+                fileName?.takeIf { it.isNotBlank() } ?: "adjunto",
+                fileBytes.toRequestBody((mimeType ?: "application/octet-stream").toMediaTypeOrNull())
+            )
+        )
+        apelacionApi.getById(id).toDomain()
     }
 
     private fun String.toLongRequerido(nombre: String): Long {
@@ -200,8 +210,9 @@ class ApelacionRestDataSource(
     }
 
     override suspend fun actualizarApelacion(apelacion: Apelacion) {
-        val id = apelacion.id.toLongOrNull() ?: return
-        apelacionApi.actualizarEstado(id, mapOf("estado" to apelacion.estado.name))
+        throw NetworkException(
+            "El cambio de estado de la apelación ${apelacion.id} no está disponible"
+        )
     }
 
     override suspend fun getApelacionesUsuario(usuarioId: String): List<Apelacion> {

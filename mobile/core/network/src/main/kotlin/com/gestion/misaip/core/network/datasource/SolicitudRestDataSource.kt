@@ -12,7 +12,9 @@ import com.gestion.misaip.core.domain.model.RegistrarAmpliacionPlazoSolicitud
 import com.gestion.misaip.core.domain.model.RegistrarEncauzamientoSolicitud
 import com.gestion.misaip.core.domain.model.RegistrarLiquidacionCostoSolicitud
 import com.gestion.misaip.core.domain.model.RegistrarObservacionSolicitud
+import com.gestion.misaip.core.domain.model.EstadoSolicitud
 import com.gestion.misaip.core.domain.model.RespuestaEntidad
+import com.gestion.misaip.core.domain.model.TipoRespuesta
 import com.gestion.misaip.core.network.api.RespuestaApiService
 import com.gestion.misaip.core.network.api.SolicitudApiService
 import com.gestion.misaip.core.network.dto.rest.CrearRespuestaRestRequest
@@ -105,17 +107,24 @@ class SolicitudRestDataSource(
 
     override suspend fun responderSolicitud(
         solicitudId: String,
-        respuesta: RespuestaEntidad
-    ): RespuestaEntidad = traducirProblemDetails {
-        respuestaApi.crear(
-            CrearRespuestaRestRequest(
-                solicitudId = solicitudId.requireRemoteId(),
-                funcionarioId = tokenStorage.getUserId()
-                    ?: throw NetworkException("Usuario no autenticado"),
-                tipoRespuesta = respuesta.tipo.name,
-                contenido = respuesta.fundamentacion
-            )
-        ).toDomain()
+        respuesta: RespuestaEntidad,
+        plazoEntrega: Int?
+    ): RespuestaEntidad {
+        if (respuesta.tipo == TipoRespuesta.SILENCIO_ADMINISTRATIVO) {
+            throw NetworkException("Silencio administrativo no se envía como respuesta")
+        }
+        return traducirProblemDetails {
+            respuestaApi.crear(
+                CrearRespuestaRestRequest(
+                    solicitudId = solicitudId.requireRemoteId(),
+                    funcionarioId = tokenStorage.getUserId()
+                        ?: throw NetworkException("Usuario no autenticado"),
+                    tipoRespuesta = respuesta.tipo.name,
+                    contenido = respuesta.fundamentacion,
+                    plazoEntrega = plazoEntrega
+                )
+            ).toDomain()
+        }
     }
 
     override suspend fun crearSolicitud(solicitud: Solicitud): Solicitud {
@@ -142,8 +151,11 @@ class SolicitudRestDataSource(
     }
 
     override suspend fun actualizarSolicitud(solicitud: Solicitud) {
-        val id = solicitud.id.toLongOrNull() ?: return
-        solicitudApi.actualizarEstado(id, mapOf("estado" to solicitud.estado.toDisplayString()))
+        if (solicitud.estado != EstadoSolicitud.EN_REVISION) {
+            throw NetworkException("Ese cambio de estado no está disponible")
+        }
+        val id = solicitud.id.toLongOrNull() ?: throw NetworkException("ID de solicitud inválido")
+        solicitudApi.actualizarEstado(id, mapOf("estado" to EstadoSolicitud.EN_REVISION.name))
     }
 
     override suspend fun getSolicitudesUsuario(usuarioId: String): List<Solicitud> {

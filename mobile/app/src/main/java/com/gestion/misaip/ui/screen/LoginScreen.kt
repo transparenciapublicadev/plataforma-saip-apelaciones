@@ -82,6 +82,8 @@ import org.koin.compose.viewmodel.koinViewModel
 fun LoginScreen(
     onLoginSuccess: (tipoUsuario: String, usuarioId: String, entidadId: String?, nombreUsuario: String) -> Unit,
     onNavigateToRegister: () -> Unit,
+    mensajeInicial: String? = null,
+    onMensajeMostrado: () -> Unit = {},
     viewModel: LoginViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -90,6 +92,12 @@ fun LoginScreen(
     // Limpiar formulario al llegar a la pantalla (ej: después de logout)
     LaunchedEffect(Unit) {
         viewModel.resetFormulario()
+    }
+
+    LaunchedEffect(mensajeInicial) {
+        val mensaje = mensajeInicial ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(mensaje)
+        onMensajeMostrado()
     }
 
     LaunchedEffect(Unit) {

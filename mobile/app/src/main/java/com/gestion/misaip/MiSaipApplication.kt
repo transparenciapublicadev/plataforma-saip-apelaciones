@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.os.Build
 import android.util.Log
 import androidx.work.Configuration
+import com.gestion.misaip.core.data.cache.LocalCacheCleaner
 import com.gestion.misaip.core.data.di.dataModule
 import com.gestion.misaip.core.database.SaipDatabase
 import com.gestion.misaip.core.database.di.databaseModule
@@ -16,6 +17,7 @@ import com.gestion.misaip.core.domain.repository.EntidadPublicaRepository
 import com.gestion.misaip.core.domain.repository.NotificacionRepository
 import com.gestion.misaip.core.domain.repository.SolicitudRepository
 import com.gestion.misaip.core.domain.repository.UsuarioRepository
+import com.gestion.misaip.core.network.datasource.TokenStorage
 import com.gestion.misaip.core.network.di.restNetworkModule
 import com.gestion.misaip.messaging.NotificationPushHelper
 import com.gestion.misaip.messaging.FCMHelper
@@ -54,6 +56,7 @@ class MiSaipApplication : Application(), Configuration.Provider {
 
         // Inicializar Koin
         initKoin()
+        alinearCacheConEntorno()
 
         // Crear canales de notificación para FCM
         crearCanalesNotificacion()
@@ -146,7 +149,13 @@ class MiSaipApplication : Application(), Configuration.Provider {
                 databaseModule,
                 restNetworkModule(
                     baseUrl = BuildConfig.REST_BASE_URL,
-                    enableHttpLogging = BuildConfig.DEBUG
+                    enableHttpLogging = BuildConfig.DEBUG,
+                    rolAdmitido = BuildConfig.APP_ROLE,
+                    onUnauthorized = {
+                        val koin = org.koin.core.context.GlobalContext.get()
+                        koin.get<TokenStorage>().clearToken()
+                        koin.get<LocalCacheCleaner>().limpiar()
+                    }
                 ),
                 domainModule,
                 dataModule,
@@ -161,10 +170,24 @@ class MiSaipApplication : Application(), Configuration.Provider {
 
         Timber.d("Koin initialized with all modules")
 
-        // Verificación temprana de dependencias críticas en debug
         if (BuildConfig.DEBUG) {
             verificarModulosKoin()
         }
+    }
+
+    /**
+     * Si esta instalación apunta a otra API que la anterior, descarta token y caché.
+     * La primera ejecución tras el cambio también limpia la copia local previa.
+     */
+    private fun alinearCacheConEntorno() {
+        val prefs = getSharedPreferences("yaiku_entorno", MODE_PRIVATE)
+        val actual = BuildConfig.REST_BASE_URL
+        val previo = prefs.getString("rest_base_url", null)
+        if (previo != actual) {
+            get<TokenStorage>().clearToken()
+            get<LocalCacheCleaner>().limpiar()
+        }
+        prefs.edit().putString("rest_base_url", actual).apply()
     }
 
     /**

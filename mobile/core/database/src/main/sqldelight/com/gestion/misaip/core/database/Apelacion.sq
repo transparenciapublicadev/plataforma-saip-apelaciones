@@ -172,3 +172,7 @@ UPDATE SyncLog SET intentos = intentos + 1, ultimoError = ? WHERE id = ?;
 -- Limpiar logs de sincronización
 limpiarSyncLogs:
 DELETE FROM SyncLog;
+
+-- Vaciar contadores locales de expediente
+limpiarContadores:
+DELETE FROM Contadores;

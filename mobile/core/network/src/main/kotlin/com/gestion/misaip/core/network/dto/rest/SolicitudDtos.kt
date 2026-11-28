@@ -31,7 +31,7 @@ data class CrearRespuestaRestRequest(
     val causalDenegatoria: String? = null,
     val fundamentoLegal: String? = null,
     val formatoEntrega: String? = null,
-    val plazoEntrega: String? = null
+    val plazoEntrega: Int? = null
 )
 
 // =============================================

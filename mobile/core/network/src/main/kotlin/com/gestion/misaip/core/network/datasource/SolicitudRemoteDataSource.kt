@@ -63,7 +63,8 @@ interface SolicitudRemoteDataSource {
 
     suspend fun responderSolicitud(
         solicitudId: String,
-        respuesta: RespuestaEntidad
+        respuesta: RespuestaEntidad,
+        plazoEntrega: Int? = null
     ): RespuestaEntidad
 
     /**

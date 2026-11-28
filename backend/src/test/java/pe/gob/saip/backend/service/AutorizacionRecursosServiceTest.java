@@ -17,6 +17,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import pe.gob.saip.backend.model.entity.Apelacion;
 import pe.gob.saip.backend.model.entity.Entidad;
 import pe.gob.saip.backend.model.entity.EncauzamientoSolicitud;
 import pe.gob.saip.backend.model.entity.Funcionario;
@@ -148,6 +149,31 @@ class AutorizacionRecursosServiceTest {
 
         assertThatThrownBy(() -> service.verificarSolicitudAccesible(5L))
                 .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void verificarLecturaExpedienteRejectsCitizenFromOtherOwner() {
+        authenticate("saip:user:v1:1", "ROLE_CIUDADANO");
+        when(ciudadanoRepository.findById(1L))
+                .thenReturn(Optional.of(ciudadano(1L)));
+
+        assertThatThrownBy(() -> service.verificarLecturaExpediente(
+                solicitud(entidad(10L), ciudadano(2L))))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("no corresponde");
+    }
+
+    @Test
+    void verificarApelacionAccesibleRejectsCitizenFromOtherOwner() {
+        authenticate("saip:user:v1:1", "ROLE_CIUDADANO");
+        when(ciudadanoRepository.findById(1L))
+                .thenReturn(Optional.of(ciudadano(1L)));
+        Apelacion ajena = new Apelacion();
+        ajena.setCiudadano(ciudadano(2L));
+
+        assertThatThrownBy(() -> service.verificarApelacionAccesible(ajena))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("no corresponde");
     }
 
     @Test

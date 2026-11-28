@@ -69,6 +69,14 @@ UPDATE Sesion SET activa = 0 WHERE id = 1;
 eliminarSesion:
 DELETE FROM Sesion WHERE id = 1;
 
+-- Vaciar usuarios cacheados
+limpiarUsuarios:
+DELETE FROM Usuario;
+
+-- Vaciar entidades cacheadas
+limpiarEntidades:
+DELETE FROM EntidadPublica;
+
 -- =============================================================================
 -- QUERIES: EntidadPublica
 -- =============================================================================

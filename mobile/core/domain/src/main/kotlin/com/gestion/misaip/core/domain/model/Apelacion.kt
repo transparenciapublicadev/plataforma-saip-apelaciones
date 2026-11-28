@@ -102,12 +102,16 @@ enum class EstadoApelacion {
     RESUELTO_INFUNDADO_EN_PARTE,
     RESUELTO_IMPROCEDENTE,
     RESUELTO_ESTESE_A_LO_RESUELTO,
-    RESUELTO_NULIDAD_ACTO;
+    RESUELTO_NULIDAD_ACTO,
+    NOTIFICACION_RESOLUCION_FINAL,
+    EN_CUMPLIMIENTO,
+    NO_RECONOCIDO;
 
     companion object {
-        fun fromString(value: String): EstadoApelacion {
+        fun fromString(value: String?): EstadoApelacion {
+            if (value.isNullOrBlank()) return NO_RECONOCIDO
             val normalized = value.trim().uppercase().replace(" ", "_").replace("-", "_")
-            return entries.find { it.name == normalized } ?: EN_CALIFICACION_1
+            return entries.find { it.name == normalized } ?: NO_RECONOCIDO
         }
 
         /** Estados terminales del expediente */
@@ -140,6 +144,9 @@ enum class EstadoApelacion {
         RESUELTO_IMPROCEDENTE -> "Resuelto - Improcedente"
         RESUELTO_ESTESE_A_LO_RESUELTO -> "Resuelto - Estese a lo Resuelto"
         RESUELTO_NULIDAD_ACTO -> "Resuelto - Nulidad del Acto"
+        NOTIFICACION_RESOLUCION_FINAL -> "Notificación de la resolución final"
+        EN_CUMPLIMIENTO -> "En cumplimiento"
+        NO_RECONOCIDO -> "Estado no reconocido"
     }
 }
 
