@@ -478,7 +478,7 @@
                     <svg aria-hidden="true" lucideAlertCircle class="w-5 h-5 flex-shrink-0 mt-0.5" [style.color]="respDenegada() ? 'var(--brand-700)' : 'var(--success)'"></svg>
                     <div>
                       <span class="eyebrow" [style.color]="respDenegada() ? 'var(--brand-700)' : 'var(--success)'">Respuesta de la entidad · {{ respLabel() }}</span>
-                      @if (respDenegada()) {
+                        @if (respDenegada()) {
                         <p class="text-sm text-foreground/85 mt-1.5">La entidad denegó el acceso a la información solicitada.</p>
                       } @else if (entregaFisicaEnPersona()) {
                         <p class="text-sm text-foreground/85 mt-1.5">La información se entrega en soporte físico. El cupón y el plazo de recojo están en la pestaña Entrega física.</p>

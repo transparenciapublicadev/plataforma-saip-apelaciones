@@ -47,12 +47,12 @@
           <div class="flex flex-wrap gap-2">
             @if (navegacionPrimera()) { <a class="btn-ghost-brand" aria-describedby="detail-navigation-scope" [routerLink]="['/ttaip/calificar', expedienteDisplay()]">Ir a primera calificación</a> }
             @if (navegacionSegunda()) { <a class="btn-ghost-brand" aria-describedby="detail-navigation-scope" [routerLink]="['/ttaip/segunda-calificacion', expedienteDisplay()]">Registrar segunda calificación</a> }
-            @if (navegacionFinal()) { <a class="btn-ghost-brand" aria-describedby="detail-navigation-scope" [routerLink]="['/ttaip/resolver', expedienteDisplay()]">Ir a resolución final</a> }
+          @if (navegacionFinal()) { <a class="btn-ghost-brand" aria-describedby="detail-navigation-scope" [routerLink]="['/ttaip/resolver', expedienteDisplay()]">Ir a resolución final</a> }
             @if (rolInstitucional() && apelacion()?.estado === 'NOTIFICACION_SEGUNDA_CALIFICACION') {
               <button type="button" class="btn-ghost-brand" (click)="revisarNotificaciones()">Revisar evidencias de notificación</button>
             }
-          </div>
-        </section>
+        </div>
+      </section>
       }
       <div
         class="grid grid-cols-1 md:grid-cols-3 gap-4"
@@ -173,15 +173,15 @@
                   <p class="text-xs text-muted-foreground mt-2 leading-relaxed">Se arma en esta pantalla para revisar el texto. No es la resolución firmada y no queda registrada. El documento incorporado al expediente está en Documentos del expediente.</p>
                   @if (draftError()) { <p role="alert" class="text-sm text-destructive mt-2">{{ draftError() }}</p> }
                   <div class="grid grid-cols-2 gap-2 mt-3">
-                    <button type="button" [disabled]="!selectedAct()" (click)="verResolucion()" class="btn-ghost-brand w-full justify-center !py-3 flex items-center gap-2">
-                      <svg aria-hidden="true" lucideEye class="w-4 h-4"></svg>
+                  <button type="button" [disabled]="!selectedAct()" (click)="verResolucion()" class="btn-ghost-brand w-full justify-center !py-3 flex items-center gap-2">
+                    <svg aria-hidden="true" lucideEye class="w-4 h-4"></svg>
                       Ver copia de trabajo
-                    </button>
-                    <button type="button" [disabled]="!selectedAct()" (click)="descargarResolucion()" class="btn-ghost-brand w-full justify-center !py-3 flex items-center gap-2">
-                      <svg aria-hidden="true" lucideDownload class="w-4 h-4"></svg>
+                  </button>
+                  <button type="button" [disabled]="!selectedAct()" (click)="descargarResolucion()" class="btn-ghost-brand w-full justify-center !py-3 flex items-center gap-2">
+                    <svg aria-hidden="true" lucideDownload class="w-4 h-4"></svg>
                       Descargar copia de trabajo
-                    </button>
-                  </div>
+                  </button>
+                </div>
                 </details>
               </div>
             } @else if (activeTab() === 'subsanacion' && rolInstitucional() && requiereRecepcion()) {
@@ -596,7 +596,7 @@
 
                   <div class="font-display text-sm font-semibold tracking-wide leading-tight">{{ evento.titulo }}</div>
                   @if (evento.fecha) {
-                    <div class="font-mono text-[11px] text-muted-foreground mt-0.5">{{ evento.fecha }}</div>
+                  <div class="font-mono text-[11px] text-muted-foreground mt-0.5">{{ evento.fecha }}</div>
                   }
                   <p class="text-xs text-foreground/75 mt-1.5 leading-relaxed">{{ evento.descripcion }}</p>
                 </li>

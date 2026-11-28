@@ -364,7 +364,7 @@ export class NuevaApelacionComponent implements OnInit, OnDestroy {
     if (!this.actual() || this.bloqueado() || !seleccion.length) return;
     const aceptados: File[] = [], errores: string[] = [];
     for (const file of seleccion) {
-      const error = !file.size ? 'No se admiten archivos vacíos.' : validarDocumento(file);
+    const error = !file.size ? 'No se admiten archivos vacíos.' : validarDocumento(file);
       if (error) errores.push(`${file.name}: ${error}`);
       else aceptados.push(file);
     }
