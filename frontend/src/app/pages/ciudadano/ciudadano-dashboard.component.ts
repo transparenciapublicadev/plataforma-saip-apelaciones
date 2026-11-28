@@ -12,7 +12,7 @@ import { TourStep } from '../../core/guided-tour/guided-tour.model';
 import { AuthService } from '../../services/auth.service';
 import { ProfileDialogService } from '../../services/profile-dialog.service';
 import { isSilencioAdministrativo } from '../../utils/silencio-administrativo.util';
-import { aISO, habilesEntre, hoyLima, PLAZO_META_POR_CLAVE, recepcionEfectiva, sumarDias, sumarHabiles } from '../../models/calendario.model';
+import { aISO, diasHabilesVigentes, hoyLima, PLAZO_META_POR_CLAVE, recepcionEfectiva, sumarHabiles } from '../../models/calendario.model';
 import { parseISO } from 'date-fns';
 
 interface DashboardAction {
@@ -1672,28 +1672,22 @@ export class CiudadanoDashboardComponent implements OnInit, OnDestroy {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(inicio)) {
       return { value: 'En curso', unit: 'segunda calificación', tone: 'var(--info)' };
     }
-    const dias = PLAZO_META_POR_CLAVE.TTAIP_CALIFICACION_2.porDefecto;
-    const limite = sumarHabiles(recepcionEfectiva(inicio), dias);
-    const hoy = hoyLima();
-    if (hoy > limite) return { value: 'Plazo vencido', unit: 'segunda calificación pendiente', tone: 'var(--warning)' };
-    const restantes = habilesEntre(hoy, limite);
-    if (restantes === 0) return { value: 'Último día', unit: 'de la segunda calificación', tone: 'var(--brand-700)' };
+    const ancla = recepcionEfectiva(inicio);
+    const limite = sumarHabiles(ancla, PLAZO_META_POR_CLAVE.TTAIP_CALIFICACION_2.porDefecto);
+    const restantes = diasHabilesVigentes(ancla, limite);
+    if (restantes < 0) return { value: 'Plazo vencido', unit: 'segunda calificación pendiente', tone: 'var(--warning)' };
+    // Backend deja 1 el día del vencimiento; aquí se muestra como «vence hoy».
+    if (restantes <= 1) return { value: 'Último día', unit: 'de la segunda calificación', tone: 'var(--brand-700)' };
     return {
       value: restantes,
-      unit: restantes === 1 ? 'día hábil para la segunda calificación' : 'días hábiles para la segunda calificación',
+      unit: 'días hábiles para la segunda calificación',
       tone: restantes <= 3 ? 'var(--warning)' : 'var(--info)',
     };
   }
 
   /** 15 días hábiles del mapa, contados desde el día siguiente a la respuesta registrada. */
   private diasParaApelar(solicitud: Solicitud): number | null {
-    const ancla = aISO(solicitud.respuesta?.fechaRespuesta);
-    if (!ancla) return null;
-    const limite = sumarHabiles(ancla, 15);
-    const hoy = hoyLima();
-    if (hoy > limite) return -1;
-    const desde = hoy <= ancla ? ancla : sumarDias(hoy, -1);
-    return habilesEntre(desde, limite);
+    return diasHabilesParaApelar(aISO(solicitud.respuesta?.fechaRespuesta));
   }
 
   private diasRestantesParaEntidad(solicitud: Solicitud): number | null {

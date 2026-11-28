@@ -621,6 +621,24 @@ export function habilesEntre(desde?: string | null, hasta?: string | null, cfg: 
   return c;
 }
 
+/**
+ * Días hábiles vigentes del plazo, alineados con DiasHabilesUtil.diasHabilesVigentes.
+ * El plazo empieza el día siguiente a {@code ancla} y vence en {@code limite} inclusive.
+ * El día del ancla no cuenta; si hoy ya está dentro del plazo, hoy sí. Si venció, -1.
+ */
+export function diasHabilesVigentes(
+  ancla?: string | null,
+  limite?: string | null,
+  hoy = hoyLima(),
+  cfg: CalendarioConfig = configPorDefecto(),
+  entidad?: string | null
+): number {
+  if (!ancla || !limite || !/^\d{4}-\d{2}-\d{2}$/.test(ancla) || !/^\d{4}-\d{2}-\d{2}$/.test(limite)) return 0;
+  if (hoy > limite) return -1;
+  const desde = hoy <= ancla ? ancla : sumarDias(hoy, -1);
+  return habilesEntre(desde, limite, cfg, entidad);
+}
+
 export interface EstadoPlazo {
   inicio: string | null;
   limite: string | null;
