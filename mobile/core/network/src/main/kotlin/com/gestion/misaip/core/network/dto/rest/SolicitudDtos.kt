@@ -102,6 +102,8 @@ data class SolicitudRestDto(
     val ciudadanoId: Long? = null,
     val ciudadanoNombre: String? = null,
     val ciudadanoDni: String? = null,
+    val ciudadanoEmail: String? = null,
+    val ciudadanoTelefono: String? = null,
     val entidadId: Long? = null,
     val entidadNombre: String? = null,
     val entidadAcronimo: String? = null,
@@ -128,8 +130,8 @@ data class SolicitudRestDto(
             solicitante = Solicitante(
                 nombre = ciudadanoNombre ?: "",
                 dni = ciudadanoDni ?: "",
-                email = "",
-                telefono = "",
+                email = ciudadanoEmail.orEmpty(),
+                telefono = ciudadanoTelefono.orEmpty(),
                 direccion = ""
             ),
             asunto = asunto ?: "",
@@ -148,7 +150,10 @@ data class SolicitudRestDto(
                 .map(DocumentoMetadataRestDto::toDomainDocumento)
                 .ifEmpty {
                     documentos.orEmpty().mapNotNull(DocumentoRestDto::toDomainDocumento)
-                }
+                },
+            estadoApelacionVinculada = apelacion?.estado
+                ?.takeIf { it.isNotBlank() }
+                ?.let(EstadoApelacion::fromString)
         )
     }
 }

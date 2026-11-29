@@ -67,10 +67,10 @@ GROUP BY estado;
 getEstadisticasUsuario:
 SELECT
     COUNT(*) AS total,
-    SUM(CASE WHEN estado IN ('Recepcionada', 'En Revisión', 'Pendiente de Información') THEN 1 ELSE 0 END) AS enProceso,
-    SUM(CASE WHEN estado = 'Respondida' THEN 1 ELSE 0 END) AS respondidas,
-    SUM(CASE WHEN estado = 'Denegada' THEN 1 ELSE 0 END) AS denegadas,
-    SUM(CASE WHEN estado = 'Vencida' THEN 1 ELSE 0 END) AS vencidas
+    SUM(CASE WHEN estado IN ('Recepcionada', 'RECEPCIONADA', 'En Revisión', 'EN_REVISION', 'Pendiente de Información', 'PENDIENTE_INFORMACION') THEN 1 ELSE 0 END) AS enProceso,
+    SUM(CASE WHEN estado IN ('Respondida', 'RESPONDIDA') THEN 1 ELSE 0 END) AS respondidas,
+    SUM(CASE WHEN estado IN ('Denegada', 'DENEGADA') THEN 1 ELSE 0 END) AS denegadas,
+    SUM(CASE WHEN estado IN ('Vencida', 'VENCIDA') THEN 1 ELSE 0 END) AS vencidas
 FROM Solicitud
 WHERE usuarioId = ?;
 

@@ -150,6 +150,14 @@ class ApelacionTest {
 class EstadoApelacionTest {
 
     @Test
+    fun `fromString acepta el nombre y el texto ya guardado de cada estado`() {
+        for (estado in EstadoApelacion.entries) {
+            assertEquals(estado, EstadoApelacion.fromString(estado.name))
+            assertEquals(estado, EstadoApelacion.fromString(estado.toDisplayString()))
+        }
+    }
+
+    @Test
     fun `fromString parsea estados con guiones bajos`() {
         assertEquals(EstadoApelacion.EN_CALIFICACION_1, EstadoApelacion.fromString("EN_CALIFICACION_1"))
     }

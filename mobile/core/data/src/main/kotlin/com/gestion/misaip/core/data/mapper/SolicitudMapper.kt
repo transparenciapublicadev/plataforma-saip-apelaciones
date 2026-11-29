@@ -71,7 +71,7 @@ object SolicitudMapper {
         return SolicitudEntity(
             id = domain.id,
             expediente = domain.expediente,
-            tipo = domain.tipo.toDisplayString(),
+            tipo = domain.tipo.name,
             entidad = domain.entidad,
             entidadId = domain.entidadId,
             usuarioId = domain.usuarioId,
@@ -86,7 +86,7 @@ object SolicitudMapper {
             canalNotificacion = domain.canalNotificacion?.name,
             fechaCreacion = domain.fechaCreacion,
             fechaLimite = domain.fechaLimite,
-            estado = domain.estado.toDisplayString(),
+            estado = domain.estado.name,
             diasRestantes = domain.diasRestantes?.toLong(),
             prioridad = domain.prioridad.name,
             silencioAdministrativo = domain.silencioAdministrativo,

@@ -50,8 +50,8 @@ interface ApelacionApiService {
     @GET("api/apelaciones/{id}")
     suspend fun getById(@Path("id") id: Long): ApelacionRestDto
 
-    @GET("api/apelaciones/expediente/{expediente}")
-    suspend fun getByExpediente(@Path("expediente") expediente: String): ApelacionRestDto
+    @GET("api/apelaciones/expediente")
+    suspend fun getByExpediente(@Query("numero") expediente: String): ApelacionRestDto
 
     @GET("api/apelaciones/ciudadano/{ciudadanoId}")
     suspend fun getByCiudadano(@Path("ciudadanoId") ciudadanoId: Long): List<ApelacionRestDto>

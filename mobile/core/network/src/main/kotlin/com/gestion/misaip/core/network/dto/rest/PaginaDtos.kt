@@ -88,7 +88,9 @@ data class SolicitudResumenRestDto(
             entidadId = entidadId?.toString() ?: base.entidadId,
             usuarioId = ciudadanoId?.toString() ?: base.usuarioId,
             solicitante = base.solicitante.copy(
-                nombre = ciudadanoNombre ?: base.solicitante.nombre
+                nombre = ciudadanoNombre ?: base.solicitante.nombre,
+                email = base.solicitante.email,
+                telefono = base.solicitante.telefono
             ),
             asunto = asunto ?: base.asunto,
             canalNotificacion = CanalNotificacion.fromStringOrNull(canalNotificacion)

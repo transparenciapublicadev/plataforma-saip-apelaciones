@@ -131,7 +131,7 @@ data class SolicitudDto(
             return SolicitudDto(
                 id = solicitud.id,
                 expediente = solicitud.expediente,
-                tipo = solicitud.tipo.toDisplayString(),
+                tipo = solicitud.tipo.name,
                 entidad = solicitud.entidad,
                 entidadId = solicitud.entidadId,
                 usuarioId = solicitud.usuarioId,
@@ -146,7 +146,7 @@ data class SolicitudDto(
                 canalNotificacion = solicitud.canalNotificacion?.name,
                 fechaCreacion = solicitud.fechaCreacion,
                 fechaLimite = solicitud.fechaLimite,
-                estado = solicitud.estado.toDisplayString(),
+                estado = solicitud.estado.name,
                 diasRestantes = solicitud.diasRestantes,
                 prioridad = solicitud.prioridad.name,
                 silencioAdministrativo = solicitud.silencioAdministrativo,
