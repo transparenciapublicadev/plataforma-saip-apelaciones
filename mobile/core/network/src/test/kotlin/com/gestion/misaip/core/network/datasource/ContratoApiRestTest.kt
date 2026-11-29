@@ -175,6 +175,26 @@ class ContratoApiRestTest {
     }
 
     @Test
+    fun consultaApelacionPorNumero() = runBlocking {
+        server.enqueue(json(200, """
+            {"id":5,"expediente":"00005-2026-JUS/TTAIP","estado":"EN_CALIFICACION_2","solicitudExpediente":"SAIP-2026-10009"}
+        """.trimIndent()))
+
+        val apelacion = retrofit().create(ApelacionApiService::class.java)
+            .getByExpediente("00005-2026-JUS/TTAIP")
+            .toDomain()
+
+        val peticion = pedir()
+        val ruta = peticion.path ?: error("La consulta no tiene ruta")
+        assertEquals("GET", peticion.method)
+        assertTrue(ruta.startsWith("/api/apelaciones/expediente?"))
+        assertEquals("00005-2026-JUS/TTAIP", peticion.requestUrl?.queryParameter("numero"))
+        assertFalse(ruta.contains("/expediente/"))
+        assertEquals(EstadoApelacion.EN_CALIFICACION_2, apelacion.estado)
+        assertEquals("00005-2026-JUS/TTAIP", apelacion.expediente)
+    }
+
+    @Test
     fun estadoDesconocidoNoSeMuestraComoOtroEstado() = runBlocking {
         val reconocidos = mapOf(
             "NOTIFICACION_RESOLUCION_FINAL" to "Notificación de la resolución final",

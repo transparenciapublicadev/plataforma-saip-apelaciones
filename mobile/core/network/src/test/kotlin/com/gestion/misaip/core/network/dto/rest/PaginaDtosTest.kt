@@ -58,6 +58,8 @@ class PaginaDtosTest {
 
         assertTrue(solicitud.consentimientoDatosPersonales)
         assertEquals(CanalNotificacion.CASILLA_ELECTRONICA, solicitud.canalNotificacion)
+        assertEquals("ciudadano@example.com", solicitud.solicitante.email)
+        assertEquals("999888777", solicitud.solicitante.telefono)
         assertEquals("Resumen actualizado", solicitud.asunto)
         assertEquals(EstadoSolicitud.EN_REVISION, solicitud.estado)
     }
@@ -198,7 +200,7 @@ class PaginaDtosTest {
         entidad = "Ministerio de Justicia",
         entidadId = "10",
         usuarioId = "20",
-        solicitante = Solicitante("Ciudadano Demo", "70000001", "ciudadano@example.com"),
+        solicitante = Solicitante("Ciudadano Demo", "70000001", "ciudadano@example.com", "999888777"),
         asunto = "Detalle local",
         descripcion = "Descripción local conservada",
         consentimientoDatosPersonales = true,

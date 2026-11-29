@@ -191,7 +191,10 @@ class RequestDetailViewModel(
                 runCatching { refrescarApelacionDetalleUseCase(expediente) }
             }
 
-            cargarDesdeLocal(expediente)
+            cargarDesdeLocal(
+                expediente,
+                solicitudActualizada?.estadoApelacionVinculada
+            )
         }
     }
 
@@ -209,7 +212,10 @@ class RequestDetailViewModel(
      * Carga los datos del expediente desde SQLDelight y actualiza el UI state.
      * Método compartido entre cargarDetalle() y cargarDetalleSinSync().
      */
-    private suspend fun cargarDesdeLocal(expediente: String) {
+    private suspend fun cargarDesdeLocal(
+        expediente: String,
+        estadoApelacionRespuesta: EstadoApelacion? = null
+    ) {
             val usuario = getUsuarioActualUseCase().first()
             val tipoUsuario = usuario?.tipo ?: TipoUsuario.CIUDADANO
 
@@ -224,6 +230,9 @@ class RequestDetailViewModel(
             // Si es solicitud, buscar si tiene apelación relacionada
             val apelacionRelacionada = if (solicitud != null) {
                 getApelacionPorSAIPUseCase(solicitud.expediente).first()
+                    ?.let { apelacion ->
+                        estadoApelacionRespuesta?.let { apelacion.copy(estado = it) } ?: apelacion
+                    }
             } else null
 
             if (solicitud != null) {

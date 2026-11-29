@@ -99,7 +99,7 @@ object ApelacionMapper {
             exposicionHechos = domain.exposicionHechos,
             pretension = domain.pretension,
             fechaPresentacion = domain.fechaPresentacion,
-            estado = domain.estado.toDisplayString(),
+            estado = domain.estado.name,
             funcionarioTTAIP = domain.funcionarioTTAIP,
             primeraCalificacion = domain.primeraCalificacion?.let { encodeCalificacion(it) },
             segundaCalificacion = domain.segundaCalificacion?.let { encodeCalificacion(it) },

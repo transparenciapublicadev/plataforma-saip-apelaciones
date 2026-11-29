@@ -28,7 +28,8 @@ data class Solicitud(
     val respuestaEntidad: RespuestaEntidad? = null,
     val silencioAdministrativo: Boolean = false,
     val timeline: List<TimelineItem> = emptyList(),
-    val documentos: List<Documento> = emptyList()
+    val documentos: List<Documento> = emptyList(),
+    val estadoApelacionVinculada: EstadoApelacion? = null
 ) {
 
     /**

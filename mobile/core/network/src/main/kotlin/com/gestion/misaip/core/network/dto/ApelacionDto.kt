@@ -126,7 +126,7 @@ data class ApelacionDto(
                 exposicionHechos = apelacion.exposicionHechos,
                 pretension = apelacion.pretension,
                 fechaPresentacion = apelacion.fechaPresentacion,
-                estado = apelacion.estado.toDisplayString(),
+                estado = apelacion.estado.name,
                 funcionarioTTAIP = apelacion.funcionarioTTAIP,
                 primeraCalificacion = apelacion.primeraCalificacion?.let { calificacionToMap(it) },
                 segundaCalificacion = apelacion.segundaCalificacion?.let { calificacionToMap(it) },

@@ -110,8 +110,11 @@ enum class EstadoApelacion {
     companion object {
         fun fromString(value: String?): EstadoApelacion {
             if (value.isNullOrBlank()) return NO_RECONOCIDO
-            val normalized = value.trim().uppercase().replace(" ", "_").replace("-", "_")
-            return entries.find { it.name == normalized } ?: NO_RECONOCIDO
+            val texto = value.trim()
+            val normalized = texto.uppercase().replace(" ", "_").replace("-", "_")
+            return entries.find { it.name == normalized }
+                ?: entries.find { it.toDisplayString().equals(texto, ignoreCase = true) }
+                ?: NO_RECONOCIDO
         }
 
         /** Estados terminales del expediente */

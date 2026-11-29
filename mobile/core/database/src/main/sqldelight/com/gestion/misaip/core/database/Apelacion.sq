@@ -37,6 +37,12 @@ SELECT * FROM Apelacion WHERE expediente = ?;
 getApelacionByExpedienteSAIP:
 SELECT * FROM Apelacion WHERE expedienteSAIP = ? LIMIT 1;
 
+fijarEstadoCacheApelacionPorSaip:
+UPDATE Apelacion SET
+    estado = ?,
+    ultimaModificacion = ?
+WHERE expedienteSAIP = ?;
+
 -- Obtener apelaciones pendientes de sincronización
 getApelacionesPendientesSincronizacion:
 SELECT * FROM Apelacion WHERE pendienteSubida = 1;
@@ -97,7 +103,7 @@ WHERE expediente = ?;
 -- Actualizar subsanación
 updateSubsanacion:
 UPDATE Apelacion SET
-    estado = 'Subsanación Presentada',
+    estado = 'EN_CALIFICACION_2',
     subsanacion = ?,
     timeline = ?,
     sincronizado = 0,

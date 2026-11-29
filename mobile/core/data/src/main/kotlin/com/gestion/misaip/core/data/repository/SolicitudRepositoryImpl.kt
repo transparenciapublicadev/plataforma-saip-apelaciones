@@ -250,6 +250,13 @@ class SolicitudRepositoryImpl(
             ?.let(SolicitudMapper::toDomain)
         val completa = remota.completarDatosLocalesDesde(local ?: remota)
         guardarSolicitudLocal(completa, sincronizado = true, pendienteSubida = false)
+        completa.estadoApelacionVinculada?.let { estado ->
+            database.apelacionQueries.fijarEstadoCacheApelacionPorSaip(
+                estado.name,
+                System.currentTimeMillis(),
+                completa.expediente
+            )
+        }
         return completa
     }
 
@@ -306,8 +313,8 @@ class SolicitudRepositoryImpl(
         )
 
         val nuevoEstado = when (respuestaRegistrada.tipo) {
-            TipoRespuesta.DENEGACION_TOTAL -> "Denegada"
-            else -> "Respondida"
+            TipoRespuesta.DENEGACION_TOTAL -> EstadoSolicitud.DENEGADA.name
+            else -> EstadoSolicitud.RESPONDIDA.name
         }
 
         val timelineActual = solicitudActual.timeline
@@ -511,27 +518,6 @@ class SolicitudRepositoryImpl(
         )
     }
 
-    private fun Solicitud.completarResumenDesde(local: Solicitud?): Solicitud {
-        if (local == null) return this
-        return local.copy(
-            id = id.ifBlank { local.id },
-            expediente = expediente.ifBlank { local.expediente },
-            entidad = entidad.ifBlank { local.entidad },
-            entidadId = entidadId.ifBlank { local.entidadId },
-            usuarioId = usuarioId.ifBlank { local.usuarioId },
-            solicitante = local.solicitante.copy(
-                nombre = solicitante.nombre.ifBlank { local.solicitante.nombre }
-            ),
-            asunto = asunto.ifBlank { local.asunto },
-            canalNotificacion = canalNotificacion ?: local.canalNotificacion,
-            fechaCreacion = fechaCreacion.takeIf { it > 0 } ?: local.fechaCreacion,
-            fechaLimite = fechaLimite.takeIf { it > 0 } ?: local.fechaLimite,
-            estado = estado,
-            diasRestantes = diasRestantes ?: local.diasRestantes,
-            prioridad = prioridad
-        )
-    }
-
     private fun paginaLocal(
         contenido: List<Solicitud>,
         pagina: Int,
@@ -580,4 +566,28 @@ class SolicitudRepositoryImpl(
     override suspend fun obtenerSeguimientoPlazo(id: Long): PlazoSeguimiento {
         return remoteDataSource.obtenerSeguimientoPlazo(id)
     }
+}
+
+internal fun Solicitud.completarResumenDesde(local: Solicitud?): Solicitud {
+    if (local == null) return this
+    return local.copy(
+        id = id.ifBlank { local.id },
+        expediente = expediente.ifBlank { local.expediente },
+        entidad = entidad.ifBlank { local.entidad },
+        entidadId = entidadId.ifBlank { local.entidadId },
+        usuarioId = usuarioId.ifBlank { local.usuarioId },
+        solicitante = local.solicitante.copy(
+            nombre = solicitante.nombre.ifBlank { local.solicitante.nombre },
+            email = local.solicitante.email.ifBlank { solicitante.email },
+            telefono = local.solicitante.telefono.ifBlank { solicitante.telefono }
+        ),
+        asunto = asunto.ifBlank { local.asunto },
+        canalNotificacion = canalNotificacion ?: local.canalNotificacion,
+        fechaCreacion = fechaCreacion.takeIf { it > 0 } ?: local.fechaCreacion,
+        fechaLimite = fechaLimite.takeIf { it > 0 } ?: local.fechaLimite,
+        estado = estado,
+        diasRestantes = diasRestantes ?: local.diasRestantes,
+        prioridad = prioridad,
+        estadoApelacionVinculada = estadoApelacionVinculada ?: local.estadoApelacionVinculada
+    )
 }

@@ -119,7 +119,7 @@ class NotificacionRepositoryImpl(
             val diasRestantes = sol.diasRestantes?.toInt() ?: continue
 
             // Alerta de plazo próximo a vencer (2 días o menos)
-            if (diasRestantes in 1..2 && sol.estado != "Respondida" && sol.estado != "Concluida") {
+            if (diasRestantes in 1..2 && sol.estado.solicitudAbierta()) {
                 notificaciones.add(
                     Notificacion(
                         id = 0,
@@ -136,7 +136,7 @@ class NotificacionRepositoryImpl(
             }
 
             // Silencio administrativo
-            if (diasRestantes <= 0 && sol.estado != "Respondida" && sol.estado != "Concluida" && !sol.silencioAdministrativo) {
+            if (diasRestantes <= 0 && sol.estado.solicitudAbierta() && !sol.silencioAdministrativo) {
                 notificaciones.add(
                     Notificacion(
                         id = 0,
@@ -153,7 +153,7 @@ class NotificacionRepositoryImpl(
             }
 
             // Alerta de costos (día 9)
-            if (diasRestantes == 1 && sol.estado != "Respondida") {
+            if (diasRestantes == 1 && EstadoSolicitud.fromString(sol.estado) != EstadoSolicitud.RESPONDIDA) {
                 notificaciones.add(
                     Notificacion(
                         id = 0,
@@ -173,7 +173,7 @@ class NotificacionRepositoryImpl(
         // Verificar apelaciones
         val apelaciones = database.apelacionQueries.getApelacionesByUsuario(usuarioId).executeAsList()
         for (ape in apelaciones) {
-            if (ape.estado == "En Subsanación") {
+            if (EstadoApelacion.fromString(ape.estado) == EstadoApelacion.EN_SUBSANACION) {
                 notificaciones.add(
                     Notificacion(
                         id = 0,
@@ -191,5 +191,10 @@ class NotificacionRepositoryImpl(
         }
 
         notificaciones
+    }
+
+    private fun String.solicitudAbierta(): Boolean {
+        val estado = EstadoSolicitud.fromString(this)
+        return estado != EstadoSolicitud.RESPONDIDA && estado != EstadoSolicitud.CONCLUIDA
     }
 }

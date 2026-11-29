@@ -178,7 +178,8 @@ fun RequestDetailScreen(
                 TipoDocumento.DOCUMENTO_ADJUNTO
             },
             documentos = solicitud?.documentos ?: apelacion?.documentos.orEmpty(),
-            puedeSubir = uiState.tipoUsuario == TipoUsuario.CIUDADANO
+            // La carga suelta no pertenece al detalle. La respuesta y la subsanación conservan la suya.
+            puedeSubir = false
         )
     }
 
