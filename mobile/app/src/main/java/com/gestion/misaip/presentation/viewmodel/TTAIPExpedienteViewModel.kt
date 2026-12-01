@@ -38,13 +38,26 @@ data class TtaipActionContext(
 )
 
 @Immutable
+sealed interface ConsultaIntentosNotificacion {
+    data object Cargando : ConsultaIntentosNotificacion
+    data class Lista(val intentos: List<IntentoNotificacionTtaip>) : ConsultaIntentosNotificacion
+    data class Error(val mensaje: String) : ConsultaIntentosNotificacion
+}
+
+internal object TextosConsultaIntentos {
+    const val CARGANDO = "Cargando intentos"
+    const val VACIA = "Sin intentos registrados"
+    const val ERROR = "No se pudieron consultar los intentos de notificación"
+}
+
+@Immutable
 data class TTAIPExpedienteUiState(
     val apelacion: Apelacion? = null,
     val expediente: ExpedienteTtaip? = null,
     val isLoading: Boolean = false,
     val isSubmitting: Boolean = false,
     val actionContext: TtaipActionContext? = null,
-    val intentosPorNotificacion: Map<String, List<IntentoNotificacionTtaip>> = emptyMap(),
+    val consultasIntentos: Map<String, ConsultaIntentosNotificacion> = emptyMap(),
     val errorMessage: String? = null,
     val successMessage: String? = null
 ) {
@@ -59,11 +72,17 @@ class TTAIPExpedienteViewModel(
     private val _uiState = MutableStateFlow(TTAIPExpedienteUiState())
     val uiState: StateFlow<TTAIPExpedienteUiState> = _uiState.asStateFlow()
     private var numeroExpediente: String = ""
+    private var generacionConsultaIntentos: Int = 0
 
     fun cargar(numero: String) {
         numeroExpediente = numero
+        generacionConsultaIntentos++
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+            _uiState.value = _uiState.value.copy(
+                isLoading = true,
+                errorMessage = null,
+                consultasIntentos = emptyMap()
+            )
             runCatching { getExpedienteTtaipUseCase(numero) }
                 .onSuccess { (apelacion, expediente) ->
                     _uiState.value = _uiState.value.copy(
@@ -90,19 +109,30 @@ class TTAIPExpedienteViewModel(
         val notificacion = _uiState.value.expediente?.notificaciones?.firstOrNull { it.id == notificacionId } ?: return
         if (!accionesActuales().consultarIntentos(notificacion)) return
         val expedienteId = _uiState.value.expediente?.id ?: return
+        val generacion = generacionConsultaIntentos
+        publicarConsulta(notificacionId, ConsultaIntentosNotificacion.Cargando)
         viewModelScope.launch {
             runCatching {
                 gestionarExpedienteTtaipUseCase.listarIntentosNotificacion(expedienteId, notificacionId)
             }.onSuccess { intentos ->
-                _uiState.value = _uiState.value.copy(
-                    intentosPorNotificacion = _uiState.value.intentosPorNotificacion + (notificacionId to intentos)
-                )
-            }.onFailure {
-                _uiState.value = _uiState.value.copy(
-                    errorMessage = it.message ?: "No se pudieron consultar los intentos de notificación"
+                if (generacion != generacionConsultaIntentos) return@onSuccess
+                publicarConsulta(notificacionId, ConsultaIntentosNotificacion.Lista(intentos))
+            }.onFailure { error ->
+                if (generacion != generacionConsultaIntentos) return@onFailure
+                publicarConsulta(
+                    notificacionId,
+                    ConsultaIntentosNotificacion.Error(
+                        error.message?.takeIf { it.isNotBlank() } ?: TextosConsultaIntentos.ERROR
+                    )
                 )
             }
         }
+    }
+
+    private fun publicarConsulta(notificacionId: String, consulta: ConsultaIntentosNotificacion) {
+        _uiState.value = _uiState.value.copy(
+            consultasIntentos = _uiState.value.consultasIntentos + (notificacionId to consulta)
+        )
     }
 
     fun cerrarFormulario() {
