@@ -63,6 +63,7 @@ val domainModule = module {
     factory { GetTodasLasApelacionesUseCase(get()) }
     factory { GetApelacionPorExpedienteUseCase(get()) }
     factory { RefrescarApelacionDetalleUseCase(get()) }
+    factory { ConsultarRecepcionSubsanacionUseCase(get()) }
     factory { GetApelacionPorSAIPUseCase(get()) }
     factory { IniciarCalificacionUseCase(get()) }
     factory { CrearApelacionUseCase(get(), get()) }

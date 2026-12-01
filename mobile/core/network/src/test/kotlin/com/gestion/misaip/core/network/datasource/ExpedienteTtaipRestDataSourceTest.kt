@@ -100,5 +100,35 @@ class ExpedienteTtaipRestDataSourceTest {
         }
     }
 
+    @Test
+    fun `improcedente se registra por inadmitir y no como inadmisible`() = runTest {
+        coEvery { apelacionApi.getByExpediente(any()) } returns ApelacionRestDto(
+            id = 15,
+            estado = "EN_CALIFICACION_2"
+        )
+        coEvery { ttaipApi.inadmitirApelacion(15, any()) } returns ApelacionRestDto(
+            id = 15,
+            estado = "RESUELTO_IMPROCEDENTE",
+            calificacionSegunda = "IMPROCEDENTE"
+        )
+        val source = ApelacionRestDataSource(apelacionApi, ttaipApi, mockk(relaxed = true), json)
+
+        source.calificarApelacion(
+            "00015-2026-JUS/TTAIP",
+            "SEGUNDA",
+            Calificacion(
+                fecha = 0,
+                resultado = ResultadoCalificacion.IMPROCEDENTE,
+                fundamentacion = "Subsanación insuficiente"
+            )
+        )
+
+        coVerify(exactly = 1) {
+            ttaipApi.inadmitirApelacion(15, match { it.fundamentos == "Subsanación insuficiente" })
+        }
+        coVerify(exactly = 0) { ttaipApi.requerirSubsanacion(any(), any()) }
+        coVerify(exactly = 0) { ttaipApi.admitirApelacion(any(), any()) }
+    }
+
     private fun dataSource() = ExpedienteTtaipRestDataSource(apelacionApi, ttaipApi, json)
 }

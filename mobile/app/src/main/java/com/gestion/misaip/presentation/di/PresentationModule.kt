@@ -147,6 +147,7 @@ val presentationModule = module {
             presentarSubsanacionUseCase = get(),
             getElevacionApelacionUseCase = get(),
             comunicarOmisionElevacionUseCase = get(),
+            consultarRecepcionSubsanacionUseCase = get(),
             sincronizarDatosUseCase = get(),
             solicitudRepository = get(),
             contentResolver = get<android.content.Context>().contentResolver

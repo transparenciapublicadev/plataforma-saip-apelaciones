@@ -29,6 +29,7 @@ import com.gestion.misaip.core.domain.usecase.solicitud.GetOperacionesSolicitudF
 import com.gestion.misaip.core.domain.usecase.solicitud.RegistrarAmpliacionPlazoSolicitudUseCase
 import com.gestion.misaip.core.domain.usecase.solicitud.RegistrarEncauzamientoSolicitudUseCase
 import com.gestion.misaip.core.domain.usecase.solicitud.RegistrarObservacionSolicitudUseCase
+import com.gestion.misaip.core.domain.usecase.apelacion.ConsultarRecepcionSubsanacionUseCase
 import com.gestion.misaip.core.domain.usecase.apelacion.GetApelacionPorExpedienteUseCase
 import com.gestion.misaip.core.domain.usecase.apelacion.RefrescarApelacionDetalleUseCase
 import com.gestion.misaip.core.domain.usecase.apelacion.GetApelacionPorSAIPUseCase
@@ -39,6 +40,9 @@ import com.gestion.misaip.core.domain.usecase.apelacion.ComunicarOmisionElevacio
 import com.gestion.misaip.core.domain.usecase.apelacion.GetElevacionApelacionUseCase
 import com.gestion.misaip.core.domain.usecase.sync.SincronizarDatosUseCase
 import com.gestion.misaip.core.domain.model.PlazoSeguimiento
+import com.gestion.misaip.core.domain.model.efectoRecepcionSegunda
+import com.gestion.misaip.core.domain.model.necesitaConsultaRecepcion
+import com.gestion.misaip.core.domain.util.CalendarioPlazos
 import com.gestion.misaip.core.domain.repository.SolicitudRepository
 import com.gestion.misaip.messaging.NotificationPushHelper
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,7 +88,8 @@ data class RequestDetailUiState(
     val showResponseForm: Boolean = false,
     val showCalificacionForm: Boolean = false,
     val showSubsanacionForm: Boolean = false,
-    val showOmisionElevacionForm: Boolean = false
+    val showOmisionElevacionForm: Boolean = false,
+    val textoSubsanacionRecibida: String? = null
 )
 
 enum class FormularioOperacionFuncionario {
@@ -135,6 +140,7 @@ class RequestDetailViewModel(
     private val presentarSubsanacionUseCase: PresentarSubsanacionUseCase,
     private val getElevacionApelacionUseCase: GetElevacionApelacionUseCase,
     private val comunicarOmisionElevacionUseCase: ComunicarOmisionElevacionUseCase,
+    private val consultarRecepcionSubsanacionUseCase: ConsultarRecepcionSubsanacionUseCase,
     private val sincronizarDatosUseCase: SincronizarDatosUseCase,
     private val solicitudRepository: SolicitudRepository,
     private val contentResolver: android.content.ContentResolver
@@ -154,6 +160,7 @@ class RequestDetailViewModel(
 
     // Expediente actual para refrescar cuando llega una notificación push en tiempo real
     private var expedienteActual: String? = null
+    private var generacionRecepcion: Int = 0
 
     init {
         // Escuchar señal de refresh cuando llegan notificaciones push mientras
@@ -172,9 +179,8 @@ class RequestDetailViewModel(
 
     fun cargarDetalle(expediente: String) {
         expedienteActual = expediente
+        ocultarAccionesDuranteCarga()
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
-
             // Sincronizar datos desde el backend REST antes de buscar localmente.
             // Esto asegura que los datos estén disponibles cuando se abre
             // desde una notificación push en otro dispositivo.
@@ -187,13 +193,14 @@ class RequestDetailViewModel(
             val solicitudActualizada = runCatching {
                 refrescarSolicitudDetalleUseCase(expediente)
             }.getOrNull()
-            if (solicitudActualizada == null) {
-                runCatching { refrescarApelacionDetalleUseCase(expediente) }
-            }
+            val apelacionRemota = if (solicitudActualizada == null) {
+                runCatching { refrescarApelacionDetalleUseCase(expediente) }.getOrNull()
+            } else null
 
             cargarDesdeLocal(
                 expediente,
-                solicitudActualizada?.estadoApelacionVinculada
+                solicitudActualizada?.estadoApelacionVinculada,
+                apelacionRemota
             )
         }
     }
@@ -201,11 +208,33 @@ class RequestDetailViewModel(
     /**
      * Recarga el detalle desde la BD local sin sincronizar primero.
      * Usado por el listener de refreshSignal que ya sincronizó antes de llamar aquí.
+     * La apelación se vuelve a consultar: la caché no conserva el expediente agregado.
      */
     private fun cargarDetalleSinSync(expediente: String) {
+        ocultarAccionesDuranteCarga()
         viewModelScope.launch {
-            cargarDesdeLocal(expediente)
+            val solicitudActualizada = runCatching {
+                refrescarSolicitudDetalleUseCase(expediente)
+            }.getOrNull()
+            val apelacionRemota = if (solicitudActualizada == null) {
+                runCatching { refrescarApelacionDetalleUseCase(expediente) }.getOrNull()
+            } else null
+            cargarDesdeLocal(
+                expediente,
+                solicitudActualizada?.estadoApelacionVinculada,
+                apelacionRemota
+            )
         }
+    }
+
+    private fun ocultarAccionesDuranteCarga() {
+        generacionRecepcion++
+        _uiState.value = _uiState.value.copy(
+            isLoading = true,
+            puedeCalificar = false,
+            diasRestantes = null,
+            textoSubsanacionRecibida = null
+        )
     }
 
     /**
@@ -214,7 +243,8 @@ class RequestDetailViewModel(
      */
     private suspend fun cargarDesdeLocal(
         expediente: String,
-        estadoApelacionRespuesta: EstadoApelacion? = null
+        estadoApelacionRespuesta: EstadoApelacion? = null,
+        apelacionRemota: Apelacion? = null
     ) {
             val usuario = getUsuarioActualUseCase().first()
             val tipoUsuario = usuario?.tipo ?: TipoUsuario.CIUDADANO
@@ -223,9 +253,10 @@ class RequestDetailViewModel(
             val solicitud = getSolicitudPorExpedienteUseCase(expediente).first()
 
             // Buscar como apelación TTAIP
-            val apelacion = if (solicitud == null) {
+            val apelacionLocal = if (solicitud == null) {
                 getApelacionPorExpedienteUseCase(expediente).first()
             } else null
+            val apelacion = apelacionRemota ?: apelacionLocal
 
             // Si es solicitud, buscar si tiene apelación relacionada
             val apelacionRelacionada = if (solicitud != null) {
@@ -333,11 +364,6 @@ class RequestDetailViewModel(
                 )
             } else if (apelacion != null) {
                 val elevacion = obtenerElevacion(apelacion)
-                val puedeCalificar = tipoUsuario == TipoUsuario.TTAIP &&
-                    apelacion.estado in listOf(
-                        EstadoApelacion.EN_CALIFICACION_1,
-                        EstadoApelacion.EN_CALIFICACION_2
-                    )
 
                 val puedeSubsanar = tipoUsuario == TipoUsuario.CIUDADANO &&
                     apelacion.requiereSubsanacion &&
@@ -356,18 +382,20 @@ class RequestDetailViewModel(
                     apelacion = apelacion,
                     elevacion = elevacion,
                     estado = apelacion.estado.toDisplayString(),
-                    diasRestantes = apelacion.diasRestantes,
+                    diasRestantes = null,
                     asunto = apelacion.asunto,
                     entidad = apelacion.entidad,
                     fecha = formatearFecha(apelacion.fechaPresentacion),
                     telefonoRecurrente = telefonoCiudadano,
                     timeline = apelacion.timeline,
                     tipoUsuario = tipoUsuario,
-                    puedeCalificar = puedeCalificar,
+                    puedeCalificar = false,
                     puedeSubsanar = puedeSubsanar,
                     puedeComunicarOmisionElevacion = puedeComunicarOmision(tipoUsuario, usuario?.id, apelacion, elevacion),
+                    textoSubsanacionRecibida = null,
                     isLoading = false
                 )
+                consultarRecepcion(apelacion, tipoUsuario)
             } else {
                 _uiState.value = _uiState.value.copy(isLoading = false)
                 _events.emit(RequestDetailEvent.ShowMessage("Trámite no encontrado"))
@@ -569,6 +597,7 @@ class RequestDetailViewModel(
     }
 
     fun mostrarFormularioCalificacion() {
+        if (!_uiState.value.puedeCalificar) return
         _uiState.value = _uiState.value.copy(showCalificacionForm = true)
     }
 
@@ -577,14 +606,16 @@ class RequestDetailViewModel(
     }
 
     fun calificarApelacion(tipoCalificacion: String, resultado: String, fundamentacion: String) {
+        if (!_uiState.value.puedeCalificar) return
         viewModelScope.launch {
             val apelacion = _uiState.value.apelacion ?: return@launch
 
             try {
                 val resultadoCal = try {
                     ResultadoCalificacion.valueOf(resultado.uppercase().replace(" ", "_"))
-                } catch (e: Exception) {
-                    ResultadoCalificacion.INADMISIBLE
+                } catch (_: IllegalArgumentException) {
+                    _events.emit(RequestDetailEvent.ShowMessage("El resultado de la calificación no es válido"))
+                    return@launch
                 }
 
                 val result = calificarApelacionUseCase(
@@ -750,6 +781,31 @@ class RequestDetailViewModel(
             } catch (e: Exception) {
                 _events.emit(RequestDetailEvent.ShowMessage(e.message ?: "No se pudo comunicar la omisión"))
             }
+        }
+    }
+
+    private fun consultarRecepcion(apelacion: Apelacion, tipoUsuario: TipoUsuario) {
+        if (!necesitaConsultaRecepcion(apelacion)) return
+        val expedienteId = apelacion.expedienteTtaip?.id ?: return
+        val requerimientoId = apelacion.requerimientoSubsanacionId ?: return
+        val generacion = ++generacionRecepcion
+        val numero = apelacion.expediente
+        viewModelScope.launch {
+            val consulta = runCatching {
+                consultarRecepcionSubsanacionUseCase(expedienteId, requerimientoId)
+            }.getOrNull()
+            if (generacion != generacionRecepcion || _uiState.value.expediente != numero) return@launch
+            val efecto = efectoRecepcionSegunda(
+                apelacion,
+                tipoUsuario,
+                consulta,
+                CalendarioPlazos.hoy()
+            )
+            _uiState.value = _uiState.value.copy(
+                diasRestantes = efecto.diasRestantes,
+                puedeCalificar = efecto.puedeCalificar,
+                textoSubsanacionRecibida = efecto.textoSubsanacion
+            )
         }
     }
 

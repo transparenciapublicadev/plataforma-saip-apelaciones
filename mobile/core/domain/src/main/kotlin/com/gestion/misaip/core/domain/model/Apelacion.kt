@@ -38,7 +38,9 @@ data class Apelacion(
     val datosExternos: DatosApelacionExterna? = null,
     val elevacion: ElevacionApelacion? = null,
     val expedienteTtaip: ExpedienteTtaip? = null,
-    val documentos: List<Documento> = emptyList()
+    val documentos: List<Documento> = emptyList(),
+    val requerimientoSubsanacionId: String? = null,
+    val resolucionSegundaRegistrada: Boolean = false
 ) {
 
     /**

@@ -2,6 +2,7 @@ package com.gestion.misaip.core.network.datasource
 
 import com.gestion.misaip.core.domain.model.Apelacion
 import com.gestion.misaip.core.domain.model.Calificacion
+import com.gestion.misaip.core.domain.model.ConsultaRecepcionSubsanacion
 import com.gestion.misaip.core.domain.model.Pagina
 import com.gestion.misaip.core.domain.model.ComunicarOmisionElevacion
 import com.gestion.misaip.core.domain.model.ElevacionApelacion
@@ -68,6 +69,11 @@ interface ApelacionRemoteDataSource {
     suspend fun getTodasLasApelaciones(): List<Apelacion>
 
     suspend fun getApelacionPorExpediente(expediente: String): Apelacion?
+
+    suspend fun consultarRecepcionSubsanacion(
+        expedienteTtaipId: String,
+        requerimientoId: String
+    ): ConsultaRecepcionSubsanacion
 
     suspend fun getApelacionesModificadasDesde(desde: Long): List<Apelacion>
 }

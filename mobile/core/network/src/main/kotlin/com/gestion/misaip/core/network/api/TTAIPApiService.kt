@@ -39,6 +39,12 @@ interface TTAIPApiService {
     @GET("api/ttaip/resueltas")
     suspend fun listarResueltas(): List<ApelacionRestDto>
 
+    @GET("api/ttaip/expedientes/{expedienteId}/requerimientos/{requerimientoId}/subsanacion/recepcion")
+    suspend fun consultarRecepcionSubsanacion(
+        @Path("expedienteId") expedienteId: Long,
+        @Path("requerimientoId") requerimientoId: Long
+    ): ConsultaRecepcionSubsanacionRestDto
+
     // ===========================================
     // CALIFICACIÓN (POST)
     // ===========================================

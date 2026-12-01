@@ -72,6 +72,7 @@ import com.gestion.misaip.core.domain.model.Documento
 import com.gestion.misaip.core.domain.model.DocumentoRelacion
 import com.gestion.misaip.core.domain.model.TipoDocumento
 import com.gestion.misaip.core.domain.model.TipoUsuario
+import com.gestion.misaip.core.domain.util.fundamentoSinBloqueSubsanacion
 import com.gestion.misaip.presentation.viewmodel.DocumentoEvent
 import com.gestion.misaip.presentation.viewmodel.DocumentoUiState
 import com.gestion.misaip.presentation.viewmodel.DocumentoViewModel
@@ -404,7 +405,13 @@ private fun RequestDetailContent(
                         ) {
                             DetailRow("Recurrente", uiState.apelacion.apelante.nombre)
                             DetailRow("SAIP Origen", uiState.apelacion.referenciaSolicitudOrigen)
-                            DetailRow("Fundamento Legal", uiState.apelacion.fundamentoLegal)
+                            DetailRow(
+                                "Fundamento Legal",
+                                fundamentoSinBloqueSubsanacion(
+                                    uiState.apelacion.fundamentoLegal,
+                                    uiState.textoSubsanacionRecibida
+                                )
+                            )
                             DetailRow("Exposición de Hechos", uiState.apelacion.exposicionHechos)
                             DetailRow("Pretensión", uiState.apelacion.pretension)
 
@@ -436,7 +443,7 @@ private fun RequestDetailContent(
                                 DetailRow("Resultado", cal.resultado.name)
                                 DetailRow("Fundamentación", cal.fundamentacion)
                             }
-                            uiState.apelacion.subsanacion?.let { sub ->
+                            uiState.textoSubsanacionRecibida?.takeIf { it.isNotBlank() }?.let { texto ->
                                 HorizontalDivider(
                                     modifier = Modifier.padding(vertical = 8.dp),
                                     color = MaterialTheme.colorScheme.outlineVariant
@@ -447,8 +454,7 @@ private fun RequestDetailContent(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
-                                DetailRow("Texto Corregido", sub.textoCorregido)
-                                DetailRow("Fundamento Legal", sub.fundamentoLegalCorregido ?: "")
+                                DetailRow("Fundamentos", texto)
                             }
                         }
                     }
@@ -642,7 +648,7 @@ private fun RequestDetailContent(
                                 )
                             }
                         }
-                        if (uiState.puedeCalificar) {
+                        if (uiState.puedeCalificar && !uiState.isLoading) {
                             Button(
                                 onClick = onMostrarFormCalificacion,
                                 modifier = Modifier.fillMaxWidth(),
@@ -826,6 +832,7 @@ private fun DetailSectionCard(
 
 @Composable
 private fun DetailRow(label: String, value: String) {
+    if (value.isBlank()) return
     Row(
         modifier = Modifier
             .fillMaxWidth()

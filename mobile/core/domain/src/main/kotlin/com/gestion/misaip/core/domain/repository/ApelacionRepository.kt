@@ -3,6 +3,7 @@ package com.gestion.misaip.core.domain.repository
 import com.gestion.misaip.core.domain.model.Apelacion
 import com.gestion.misaip.core.domain.model.Calificacion
 import com.gestion.misaip.core.domain.model.Subsanacion
+import com.gestion.misaip.core.domain.model.ConsultaRecepcionSubsanacion
 import com.gestion.misaip.core.domain.model.Pagina
 import com.gestion.misaip.core.domain.model.ComunicarOmisionElevacion
 import com.gestion.misaip.core.domain.model.ElevacionApelacion
@@ -111,6 +112,11 @@ interface ApelacionRepository {
      * @param calificacion Datos de la calificación
      */
     suspend fun calificarApelacion(expediente: String, tipo: String, calificacion: Calificacion)
+
+    suspend fun consultarRecepcionSubsanacion(
+        expedienteTtaipId: String,
+        requerimientoId: String
+    ): ConsultaRecepcionSubsanacion
 
     /**
      * Presenta una subsanación para una apelación.

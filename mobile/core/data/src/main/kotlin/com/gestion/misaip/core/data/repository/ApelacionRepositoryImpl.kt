@@ -211,6 +211,13 @@ class ApelacionRepositoryImpl(
         }
     }
 
+    override suspend fun consultarRecepcionSubsanacion(
+        expedienteTtaipId: String,
+        requerimientoId: String
+    ): ConsultaRecepcionSubsanacion = withContext(Dispatchers.IO) {
+        remoteDataSource.consultarRecepcionSubsanacion(expedienteTtaipId, requerimientoId)
+    }
+
     override suspend fun presentarSubsanacion(
         expediente: String,
         subsanacion: Subsanacion,

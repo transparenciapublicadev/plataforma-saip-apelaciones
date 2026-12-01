@@ -49,10 +49,7 @@ data class TTAIPExpedienteUiState(
     val successMessage: String? = null
 ) {
     val puedeAdmitirExcepcionalmente: Boolean
-        get() = apelacion?.elevacion?.estado in setOf(
-            EstadoElevacionApelacion.COMUNICADA_POR_CIUDADANO,
-            EstadoElevacionApelacion.VENCIDA_NO_ELEVADA
-        )
+        get() = AccionesExpedienteTtaip.evaluar(isLoading, apelacion, expediente).admitirExcepcionalmente
 }
 
 class TTAIPExpedienteViewModel(
@@ -85,10 +82,13 @@ class TTAIPExpedienteViewModel(
     }
 
     fun abrir(context: TtaipActionContext) {
+        if (!accionPermitida(context)) return
         _uiState.value = _uiState.value.copy(actionContext = context, errorMessage = null, successMessage = null)
     }
 
     fun consultarIntentos(notificacionId: String) {
+        val notificacion = _uiState.value.expediente?.notificaciones?.firstOrNull { it.id == notificacionId } ?: return
+        if (!accionesActuales().consultarIntentos(notificacion)) return
         val expedienteId = _uiState.value.expediente?.id ?: return
         viewModelScope.launch {
             runCatching {
@@ -113,6 +113,13 @@ class TTAIPExpedienteViewModel(
         val context = _uiState.value.actionContext ?: return
         val expediente = _uiState.value.expediente ?: return
         val apelacion = _uiState.value.apelacion ?: return
+        if (!accionPermitida(context)) {
+            _uiState.value = _uiState.value.copy(
+                actionContext = null,
+                errorMessage = "Esta actuación no está disponible en el estado actual"
+            )
+            return
+        }
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSubmitting = true, errorMessage = null)
             runCatching {
@@ -164,6 +171,43 @@ class TTAIPExpedienteViewModel(
 
     fun limpiarMensaje() {
         _uiState.value = _uiState.value.copy(errorMessage = null, successMessage = null)
+    }
+
+    private fun accionesActuales(): AccionesExpedienteTtaip {
+        val state = _uiState.value
+        return AccionesExpedienteTtaip.evaluar(state.isLoading, state.apelacion, state.expediente)
+    }
+
+    private fun accionPermitida(context: TtaipActionContext): Boolean {
+        val acciones = accionesActuales()
+        val expediente = _uiState.value.expediente
+        return when (context.action) {
+            TtaipAction.ADMITIR_EXCEPCIONALMENTE -> acciones.admitirExcepcionalmente
+            TtaipAction.REQUERIR_DESCARGO -> acciones.requerirDescargo
+            TtaipAction.INFORME_ORAL -> acciones.informeOral
+            TtaipAction.INFORMACION_COMPLEMENTARIA -> acciones.informacionComplementaria
+            TtaipAction.CANCELAR_SUSPENSION ->
+                expediente?.suspensiones?.firstOrNull { it.id == context.id }?.let(acciones::cancelarSuspension) == true
+            TtaipAction.ENVIAR_NOTIFICACION ->
+                expediente?.notificaciones?.firstOrNull { it.id == context.id }?.let(acciones::enviar) == true
+            TtaipAction.REGISTRAR_CONSTANCIA ->
+                expediente?.notificaciones?.firstOrNull { it.id == context.id }?.let(acciones::registrarConstancia) == true
+            TtaipAction.REGISTRAR_ACUSE ->
+                expediente?.notificaciones?.firstOrNull { it.id == context.id }?.let(acciones::registrarAcuse) == true
+            TtaipAction.VALIDAR_NOTIFICACION ->
+                expediente?.notificaciones?.firstOrNull { it.id == context.id }?.let(acciones::validar) == true
+            TtaipAction.REPROCESAR_NOTIFICACION ->
+                expediente?.notificaciones?.firstOrNull {
+                    it.numeroCedula == context.numeroCedula && it.destinatario == context.destinatario
+                }?.let(acciones::reprocesar) == true
+            TtaipAction.CREAR_CUMPLIMIENTO ->
+                expediente?.resoluciones?.firstOrNull { it.id == context.id }?.let(acciones::abrirCumplimiento) == true
+            TtaipAction.OBSERVAR_CUMPLIMIENTO ->
+                expediente?.cumplimientos?.firstOrNull { it.id == context.id }?.let(acciones::observarCumplimiento) == true
+            TtaipAction.CERRAR_CUMPLIMIENTO ->
+                expediente?.cumplimientos?.firstOrNull { it.id == context.id }?.let(acciones::cerrarCumplimiento) == true
+            TtaipAction.RESOLVER -> acciones.resolver && context.decision != null
+        }
     }
 }
 
