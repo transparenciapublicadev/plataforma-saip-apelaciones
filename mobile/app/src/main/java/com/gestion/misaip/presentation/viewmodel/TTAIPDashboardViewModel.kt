@@ -160,8 +160,9 @@ class TTAIPDashboardViewModel(
             }
 
             // Apelaciones urgentes (menos de 3 días)
-            val urgentes = apelaciones.filter {
-                !it.estaResuelta && (it.diasRestantes ?: 0) <= 3
+            val urgentes = apelaciones.filter { apel ->
+                val dias = apel.diasRestantes
+                !apel.estaResuelta && dias != null && dias <= 3
             }
 
             val current = _uiState.value

@@ -52,3 +52,11 @@ class RefrescarApelacionDetalleUseCase(
         return apelacionRepository.refrescarDetalle(expediente)
     }
 }
+
+class ConsultarRecepcionSubsanacionUseCase(
+    private val apelacionRepository: ApelacionRepository
+) {
+    suspend operator fun invoke(expedienteTtaipId: String, requerimientoId: String): ConsultaRecepcionSubsanacion {
+        return apelacionRepository.consultarRecepcionSubsanacion(expedienteTtaipId, requerimientoId)
+    }
+}

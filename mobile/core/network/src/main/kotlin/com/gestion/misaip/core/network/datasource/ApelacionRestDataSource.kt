@@ -8,6 +8,7 @@ import com.gestion.misaip.core.domain.model.Pagina
 import com.gestion.misaip.core.domain.model.RegistrarApelacionAnteEntidad
 import com.gestion.misaip.core.domain.model.RegistrarApelacionExterna
 import com.gestion.misaip.core.domain.model.RegistrarElevacionApelacion
+import com.gestion.misaip.core.domain.model.ConsultaRecepcionSubsanacion
 import com.gestion.misaip.core.domain.model.ResultadoCalificacion
 import com.gestion.misaip.core.domain.model.Subsanacion
 import com.gestion.misaip.core.network.api.ApelacionApiService
@@ -173,6 +174,16 @@ class ApelacionRestDataSource(
             }
             ResultadoCalificacion.IMPROCEDENTE -> ttaipApi.inadmitirApelacion(apelacionId, request)
         }.toDomain()
+    }
+
+    override suspend fun consultarRecepcionSubsanacion(
+        expedienteTtaipId: String,
+        requerimientoId: String
+    ): ConsultaRecepcionSubsanacion = traducirProblemDetails {
+        ttaipApi.consultarRecepcionSubsanacion(
+            expedienteTtaipId.toLongRequerido("expediente"),
+            requerimientoId.toLongRequerido("requerimiento")
+        ).toDomain()
     }
 
     override suspend fun presentarSubsanacion(

@@ -48,6 +48,7 @@ fun TTAIPExpedientePanel(
         descargaPendiente = documento
         downloadLauncher.launch(documento.nombreOriginal.ifBlank { "documento" })
     }
+    val acciones = AccionesExpedienteTtaip.evaluar(state.isLoading, state.apelacion, state.expediente)
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SnackbarHost(snackbarHostState)
@@ -79,7 +80,7 @@ fun TTAIPExpedientePanel(
                 onDownload = descargarDocumento,
                 title = "Documentos del expediente"
             )
-            if (state.puedeAdmitirExcepcionalmente) {
+            if (acciones.admitirExcepcionalmente) {
                 AggregateCard("Elevación omitida") {
                     Text("Existe evidencia ciudadana de omisión. El TTAIP puede evaluar admisión excepcional.", style = MaterialTheme.typography.bodySmall)
                     OnlineButton("Admitir excepcionalmente") { viewModel.abrir(TtaipActionContext(TtaipAction.ADMITIR_EXCEPCIONALMENTE)) }
@@ -87,22 +88,23 @@ fun TTAIPExpedientePanel(
             }
             ResolutionsCard(
                 expediente = expediente,
-                apelacion = state.apelacion,
+                acciones = acciones,
                 viewModel = viewModel,
                 downloadingId = documentoState.downloadingId,
                 onDownload = descargarDocumento
             )
-            DescargosCard(expediente, viewModel)
-            SuspensionesCard(expediente, viewModel)
+            DescargosCard(expediente, acciones, viewModel)
+            SuspensionesCard(expediente, acciones, viewModel)
             NotificacionesCard(
                 expediente = expediente,
+                acciones = acciones,
                 intentosPorNotificacion = state.intentosPorNotificacion,
                 viewModel = viewModel,
                 downloadingId = documentoState.downloadingId,
                 onDownload = descargarDocumento
             )
             ReprocesosCard(expediente)
-            CumplimientosCard(expediente, viewModel)
+            CumplimientosCard(expediente, acciones, viewModel)
             HistorialCard(expediente)
         }
     }
@@ -114,7 +116,7 @@ fun TTAIPExpedientePanel(
 @Composable
 private fun ResolutionsCard(
     expediente: ExpedienteTtaip,
-    apelacion: Apelacion?,
+    acciones: AccionesExpedienteTtaip,
     viewModel: TTAIPExpedienteViewModel,
     downloadingId: String?,
     onDownload: (Documento) -> Unit
@@ -146,15 +148,14 @@ private fun ResolutionsCard(
                     )
                 }
             }
-            if (resolucion.decision in setOf("FUNDADO", "FUNDADO_EN_PARTE") &&
-                expediente.cumplimientos.none { it.resolucionId == resolucion.id }) {
+            if (acciones.abrirCumplimiento(resolucion)) {
                 OnlineButton("Abrir seguimiento de cumplimiento") {
                     viewModel.abrir(TtaipActionContext(TtaipAction.CREAR_CUMPLIMIENTO, id = resolucion.id))
                 }
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
         }
-        if (apelacion?.estado == EstadoApelacion.EN_RESOLUCION) {
+        if (acciones.resolver) {
             Text("Emitir resolución final", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             DecisionResolucionTtaip.entries.forEach { decision ->
                 OutlinedButton(
@@ -167,30 +168,46 @@ private fun ResolutionsCard(
 }
 
 @Composable
-private fun DescargosCard(expediente: ExpedienteTtaip, viewModel: TTAIPExpedienteViewModel) {
+private fun DescargosCard(
+    expediente: ExpedienteTtaip,
+    acciones: AccionesExpedienteTtaip,
+    viewModel: TTAIPExpedienteViewModel
+) {
     AggregateCard("Descargos") {
         expediente.descargos.forEach {
             Text("${it.entidadNombre.orEmpty()} · ${it.estado.orEmpty()}", fontWeight = FontWeight.SemiBold)
             it.fechaLimiteDescargo?.let { fecha -> Text("Límite: $fecha", style = MaterialTheme.typography.bodySmall) }
         }
         if (expediente.descargos.isEmpty()) Text("Sin requerimientos registrados", style = MaterialTheme.typography.bodySmall)
-        OnlineButton("Requerir descargo") { viewModel.abrir(TtaipActionContext(TtaipAction.REQUERIR_DESCARGO)) }
+        if (acciones.requerirDescargo) {
+            OnlineButton("Requerir descargo") { viewModel.abrir(TtaipActionContext(TtaipAction.REQUERIR_DESCARGO)) }
+        }
     }
 }
 
 @Composable
-private fun SuspensionesCard(expediente: ExpedienteTtaip, viewModel: TTAIPExpedienteViewModel) {
+private fun SuspensionesCard(
+    expediente: ExpedienteTtaip,
+    acciones: AccionesExpedienteTtaip,
+    viewModel: TTAIPExpedienteViewModel
+) {
     AggregateCard("Suspensiones de plazo") {
         expediente.suspensiones.forEach {
             Text("${it.motivo.replace("_", " ")} · ${it.estado.orEmpty()}", fontWeight = FontWeight.SemiBold)
             Text("${it.diasSuspendidos ?: 0} días suspendidos", style = MaterialTheme.typography.bodySmall)
-            if (it.estado == "ACTIVA" && it.motivo != "DESCARGOS_ENTIDAD") {
+            if (acciones.cancelarSuspension(it)) {
                 OutlinedButton(onClick = { viewModel.abrir(TtaipActionContext(TtaipAction.CANCELAR_SUSPENSION, id = it.id)) }) { Text("Cancelar suspensión") }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OnlineButton("Informe oral", Modifier.weight(1f)) { viewModel.abrir(TtaipActionContext(TtaipAction.INFORME_ORAL)) }
-            OnlineButton("Info. complementaria", Modifier.weight(1f)) { viewModel.abrir(TtaipActionContext(TtaipAction.INFORMACION_COMPLEMENTARIA)) }
+        if (acciones.informeOral || acciones.informacionComplementaria) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (acciones.informeOral) {
+                    OnlineButton("Informe oral", Modifier.weight(1f)) { viewModel.abrir(TtaipActionContext(TtaipAction.INFORME_ORAL)) }
+                }
+                if (acciones.informacionComplementaria) {
+                    OnlineButton("Info. complementaria", Modifier.weight(1f)) { viewModel.abrir(TtaipActionContext(TtaipAction.INFORMACION_COMPLEMENTARIA)) }
+                }
+            }
         }
     }
 }
@@ -198,6 +215,7 @@ private fun SuspensionesCard(expediente: ExpedienteTtaip, viewModel: TTAIPExpedi
 @Composable
 private fun NotificacionesCard(
     expediente: ExpedienteTtaip,
+    acciones: AccionesExpedienteTtaip,
     intentosPorNotificacion: Map<String, List<IntentoNotificacionTtaip>>,
     viewModel: TTAIPExpedienteViewModel,
     downloadingId: String?,
@@ -219,18 +237,28 @@ private fun NotificacionesCard(
                     title = "Documentos de la cédula notificada"
                 )
             }
-            OutlinedButton(onClick = { viewModel.consultarIntentos(notificacion.id) }) { Text("Consultar intentos") }
+            if (acciones.consultarIntentos(notificacion)) {
+                OutlinedButton(onClick = { viewModel.consultarIntentos(notificacion.id) }) { Text("Consultar intentos") }
+            }
             intentosPorNotificacion[notificacion.id]?.forEach { intento ->
                 Text(
                     "Intento ${intento.id}: ${intento.estado.orEmpty()} · ${intento.canal.orEmpty()} · ${intento.proveedor.orEmpty()}",
                     style = MaterialTheme.typography.labelSmall
                 )
             }
-            OnlineButton("Enviar") { viewModel.abrir(TtaipActionContext(TtaipAction.ENVIAR_NOTIFICACION, id = notificacion.id)) }
-            OutlinedButton(onClick = { viewModel.abrir(TtaipActionContext(TtaipAction.REGISTRAR_CONSTANCIA, id = notificacion.id)) }) { Text("Registrar constancia") }
-            OutlinedButton(onClick = { viewModel.abrir(TtaipActionContext(TtaipAction.REGISTRAR_ACUSE, id = notificacion.id)) }) { Text("Registrar acuse") }
-            OutlinedButton(onClick = { viewModel.abrir(TtaipActionContext(TtaipAction.VALIDAR_NOTIFICACION, id = notificacion.id)) }) { Text("Validar manualmente") }
-            if (notificacion.permiteReproceso) {
+            if (acciones.enviar(notificacion)) {
+                OnlineButton("Enviar") { viewModel.abrir(TtaipActionContext(TtaipAction.ENVIAR_NOTIFICACION, id = notificacion.id)) }
+            }
+            if (acciones.registrarConstancia(notificacion)) {
+                OutlinedButton(onClick = { viewModel.abrir(TtaipActionContext(TtaipAction.REGISTRAR_CONSTANCIA, id = notificacion.id)) }) { Text("Registrar constancia") }
+            }
+            if (acciones.registrarAcuse(notificacion)) {
+                OutlinedButton(onClick = { viewModel.abrir(TtaipActionContext(TtaipAction.REGISTRAR_ACUSE, id = notificacion.id)) }) { Text("Registrar acuse") }
+            }
+            if (acciones.validar(notificacion)) {
+                OutlinedButton(onClick = { viewModel.abrir(TtaipActionContext(TtaipAction.VALIDAR_NOTIFICACION, id = notificacion.id)) }) { Text("Validar manualmente") }
+            }
+            if (acciones.reprocesar(notificacion)) {
                 OutlinedButton(onClick = {
                     viewModel.abrir(TtaipActionContext(TtaipAction.REPROCESAR_NOTIFICACION, numeroCedula = notificacion.numeroCedula, destinatario = notificacion.destinatario))
                 }) { Text("Reprocesar: genera nueva cédula") }
@@ -253,14 +281,22 @@ private fun ReprocesosCard(expediente: ExpedienteTtaip) {
 }
 
 @Composable
-private fun CumplimientosCard(expediente: ExpedienteTtaip, viewModel: TTAIPExpedienteViewModel) {
+private fun CumplimientosCard(
+    expediente: ExpedienteTtaip,
+    acciones: AccionesExpedienteTtaip,
+    viewModel: TTAIPExpedienteViewModel
+) {
     AggregateCard("Cumplimiento de resolución") {
         if (expediente.cumplimientos.isEmpty()) Text("Sin seguimientos abiertos", style = MaterialTheme.typography.bodySmall)
         expediente.cumplimientos.forEach {
             Text("${it.numeroResolucion.orEmpty()} · ${it.estado.orEmpty()}", fontWeight = FontWeight.SemiBold)
             it.fechaLimiteCumplimiento?.let { fecha -> Text("Límite: $fecha", style = MaterialTheme.typography.bodySmall) }
-            OutlinedButton(onClick = { viewModel.abrir(TtaipActionContext(TtaipAction.OBSERVAR_CUMPLIMIENTO, id = it.id)) }) { Text("Observar") }
-            OutlinedButton(onClick = { viewModel.abrir(TtaipActionContext(TtaipAction.CERRAR_CUMPLIMIENTO, id = it.id)) }) { Text("Cerrar seguimiento") }
+            if (acciones.observarCumplimiento(it)) {
+                OutlinedButton(onClick = { viewModel.abrir(TtaipActionContext(TtaipAction.OBSERVAR_CUMPLIMIENTO, id = it.id)) }) { Text("Observar") }
+            }
+            if (acciones.cerrarCumplimiento(it)) {
+                OutlinedButton(onClick = { viewModel.abrir(TtaipActionContext(TtaipAction.CERRAR_CUMPLIMIENTO, id = it.id)) }) { Text("Cerrar seguimiento") }
+            }
         }
     }
 }

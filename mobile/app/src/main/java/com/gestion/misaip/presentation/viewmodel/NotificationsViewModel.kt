@@ -267,12 +267,16 @@ class NotificationsViewModel(
         }
 
         // Apelaciones urgentes
-        apelaciones.filter { (it.diasRestantes ?: 0) <= 3 && !it.estaResuelta }.forEach { apel ->
+        apelaciones.filter { apel ->
+            val dias = apel.diasRestantes
+            dias != null && dias <= 3 && !apel.estaResuelta
+        }.forEach { apel ->
+            val dias = apel.diasRestantes ?: return@forEach
             notificaciones.add(
                 NotificacionItem(
                     id = idCounter++,
                     titulo = "Apelación Urgente",
-                    mensaje = "La apelación ${apel.expediente} debe resolverse en ${apel.diasRestantes ?: 0} días hábiles.",
+                    mensaje = "La apelación ${apel.expediente} debe resolverse en $dias días hábiles.",
                     fecha = formatearFecha(apel.fechaPresentacion),
                     tipo = "urgente",
                     leida = false,

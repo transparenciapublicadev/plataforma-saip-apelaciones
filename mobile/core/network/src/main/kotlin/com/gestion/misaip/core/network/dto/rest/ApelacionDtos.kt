@@ -67,6 +67,31 @@ data class RequerimientoSubsanacionRestDto(
 )
 
 @Serializable
+data class ConsultaRecepcionSubsanacionRestDto(
+    val expedienteTtaipId: Long? = null,
+    val apelacionId: Long? = null,
+    val requerimientoId: Long? = null,
+    val expediente: String? = null,
+    val estado: String? = null,
+    val recepcionId: Long? = null,
+    val fechaRecepcion: String? = null,
+    val fundamentosAdicionales: String? = null,
+    val documentos: List<DocumentoMetadataRestDto> = emptyList()
+) {
+    fun toDomain() = ConsultaRecepcionSubsanacion(
+        expedienteTtaipId = expedienteTtaipId?.toString().orEmpty(),
+        apelacionId = apelacionId?.toString().orEmpty(),
+        requerimientoId = requerimientoId?.toString().orEmpty(),
+        expediente = expediente.orEmpty(),
+        estado = estado.orEmpty(),
+        recepcionId = recepcionId?.toString(),
+        fechaRecepcion = fechaRecepcion,
+        fundamentosAdicionales = fundamentosAdicionales,
+        tiposDocumento = documentos.map { it.tipoDocumento }
+    )
+}
+
+@Serializable
 data class SubsanacionRecepcionRestDto(
     val recepcionId: Long? = null,
     val claveOperacion: String? = null
@@ -201,23 +226,17 @@ data class ApelacionRestDto(
                 Calificacion(
                     fecha = 0L,
                     resultado = ResultadoCalificacion.fromString(it),
-                    fundamentacion = ""
+                    fundamentacion = resolucionPrimeraCalificacion?.fundamentos.orEmpty()
                 )
             },
             segundaCalificacion = calificacionSegunda?.let {
                 Calificacion(
                     fecha = 0L,
                     resultado = ResultadoCalificacion.fromString(it),
-                    fundamentacion = ""
+                    fundamentacion = resolucionSegundaCalificacion?.fundamentos.orEmpty()
                 )
             },
-            subsanacion = fechaSubsanacion?.let {
-                Subsanacion(
-                    fecha = parseApelacionDate(it),
-                    textoCorregido = ""
-                )
-            },
-            diasRestantes = diasSubsanacion,
+            diasRestantes = null,
             tipoOrigen = TipoOrigenApelacion.fromString(tipoOrigen),
             datosExternos = numeroSolicitudExterna?.let {
                 DatosApelacionExterna(
@@ -240,7 +259,16 @@ data class ApelacionRestDto(
                 .map(DocumentoMetadataRestDto::toDomainDocumento)
                 .ifEmpty {
                     documentos.orEmpty().mapNotNull(DocumentoRestDto::toDomainDocumento)
-                }
+                },
+            requerimientoSubsanacionId = resolucionPrimeraCalificacion?.id?.toString()?.takeIf {
+                resolucionPrimeraCalificacion.tipoResolucion == "PRIMERA_CALIFICACION" &&
+                    resolucionPrimeraCalificacion.decision == "INADMISIBLE" &&
+                    calificacionPrimera == "INADMISIBLE"
+            },
+            resolucionSegundaRegistrada = calificacionSegunda != null ||
+                resolucionSegundaCalificacion != null ||
+                resoluciones.any { it.tipoResolucion == "SEGUNDA_CALIFICACION" } ||
+                expedienteTtaip?.resoluciones?.any { it.tipoResolucion == "SEGUNDA_CALIFICACION" } == true
         )
     }
 }
