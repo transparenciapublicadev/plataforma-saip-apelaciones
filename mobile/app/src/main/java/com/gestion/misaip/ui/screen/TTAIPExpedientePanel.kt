@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -98,7 +99,7 @@ fun TTAIPExpedientePanel(
             NotificacionesCard(
                 expediente = expediente,
                 acciones = acciones,
-                intentosPorNotificacion = state.intentosPorNotificacion,
+                consultasIntentos = state.consultasIntentos,
                 viewModel = viewModel,
                 downloadingId = documentoState.downloadingId,
                 onDownload = descargarDocumento
@@ -216,7 +217,7 @@ private fun SuspensionesCard(
 private fun NotificacionesCard(
     expediente: ExpedienteTtaip,
     acciones: AccionesExpedienteTtaip,
-    intentosPorNotificacion: Map<String, List<IntentoNotificacionTtaip>>,
+    consultasIntentos: Map<String, ConsultaIntentosNotificacion>,
     viewModel: TTAIPExpedienteViewModel,
     downloadingId: String?,
     onDownload: (Documento) -> Unit
@@ -240,12 +241,7 @@ private fun NotificacionesCard(
             if (acciones.consultarIntentos(notificacion)) {
                 OutlinedButton(onClick = { viewModel.consultarIntentos(notificacion.id) }) { Text("Consultar intentos") }
             }
-            intentosPorNotificacion[notificacion.id]?.forEach { intento ->
-                Text(
-                    "Intento ${intento.id}: ${intento.estado.orEmpty()} · ${intento.canal.orEmpty()} · ${intento.proveedor.orEmpty()}",
-                    style = MaterialTheme.typography.labelSmall
-                )
-            }
+            consultasIntentos[notificacion.id]?.let { IntentosDeCedula(it) }
             if (acciones.enviar(notificacion)) {
                 OnlineButton("Enviar") { viewModel.abrir(TtaipActionContext(TtaipAction.ENVIAR_NOTIFICACION, id = notificacion.id)) }
             }
@@ -264,6 +260,52 @@ private fun NotificacionesCard(
                 }) { Text("Reprocesar: genera nueva cédula") }
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+        }
+    }
+}
+
+@Composable
+private fun IntentosDeCedula(consulta: ConsultaIntentosNotificacion) {
+    when (consulta) {
+        ConsultaIntentosNotificacion.Cargando -> {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp
+                )
+                Text(TextosConsultaIntentos.CARGANDO, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        is ConsultaIntentosNotificacion.Lista -> {
+            if (consulta.intentos.isEmpty()) {
+                Text(TextosConsultaIntentos.VACIA, style = MaterialTheme.typography.bodySmall)
+            } else {
+                consulta.intentos.forEach { intento ->
+                    val detalle = listOfNotNull(
+                        intento.estado?.takeIf { it.isNotBlank() },
+                        intento.canal?.takeIf { it.isNotBlank() },
+                        intento.proveedor?.takeIf { it.isNotBlank() },
+                        intento.fechaIntento?.takeIf { it.isNotBlank() }
+                    ).joinToString(" · ")
+                    Text(
+                        text = if (detalle.isBlank()) "Intento ${intento.id}" else "Intento ${intento.id}: $detalle",
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                    intento.mensajeTecnicoSanitizado?.takeIf { it.isNotBlank() }?.let { mensaje ->
+                        Text(mensaje, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+        is ConsultaIntentosNotificacion.Error -> {
+            Text(
+                consulta.mensaje,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
         }
     }
 }
