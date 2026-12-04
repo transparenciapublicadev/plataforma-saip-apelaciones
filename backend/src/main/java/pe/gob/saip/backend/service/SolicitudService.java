@@ -114,7 +114,36 @@ public class SolicitudService {
                 }
             }
         }
+        if (origenEncauzadoSinActuacionApelable(solicitud)) {
+            throw new IllegalArgumentException(
+                    "El expediente de origen encauzado no admite apelación en su estado actual");
+        }
         PlazoApelacionAmpliacion.validar(solicitud, LocalDate.now(ZONA_LIMA));
+    }
+
+    /** El detalle web no ofrece apelar el origen mientras el total no dejó denegatoria, respuesta o vencimiento. */
+    private boolean origenEncauzadoSinActuacionApelable(Solicitud solicitud) {
+        if (solicitud.getEstado() == Solicitud.EstadoSolicitud.RESPONDIDA
+                || solicitud.getEstado() == Solicitud.EstadoSolicitud.DENEGADA
+                || solicitud.getEstado() == Solicitud.EstadoSolicitud.VENCIDA
+                || solicitud.getRespuesta() != null
+                || tieneAmpliacionNoCancelada(solicitud)) {
+            return false;
+        }
+        return encauzamientoRepository
+                .existsBySolicitud_IdSolicitudAndAlcanceAndEstadoEncauzamientoInAndSolicitudDerivadaIsNotNull(
+                        solicitud.getId(),
+                        EncauzamientoSolicitud.AlcanceEncauzamiento.TOTAL,
+                        ESTADOS_ENCAUZAMIENTO_ACTIVO);
+    }
+
+    private boolean tieneAmpliacionNoCancelada(Solicitud solicitud) {
+        if (solicitud.getAmpliacionesPlazo() == null) {
+            return false;
+        }
+        return solicitud.getAmpliacionesPlazo().stream()
+                .anyMatch(ampliacion -> ampliacion.getEstadoAmpliacion()
+                        != AmpliacionPlazoSolicitud.EstadoAmpliacion.CANCELADA);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -1118,16 +1147,9 @@ public class SolicitudService {
     private void validarPuedeEncauzar(Solicitud solicitud) {
         boolean abierta = solicitud.getEstado() == Solicitud.EstadoSolicitud.RECEPCIONADA
                 || solicitud.getEstado() == Solicitud.EstadoSolicitud.EN_REVISION;
-        if (!abierta && !denegatoriaTotalRegistrada(solicitud)) {
+        if (!abierta) {
             throw new IllegalArgumentException("La solicitud no está en un estado válido para encauzar");
         }
-    }
-
-    private boolean denegatoriaTotalRegistrada(Solicitud solicitud) {
-        Respuesta respuesta = solicitud.getRespuesta();
-        return solicitud.getEstado() == Solicitud.EstadoSolicitud.DENEGADA
-                && respuesta != null
-                && respuesta.getTipoRespuesta() == Respuesta.TipoRespuesta.DENEGACION_TOTAL;
     }
 
     private void validarPuedeEmitirLiquidacion(Solicitud solicitud) {

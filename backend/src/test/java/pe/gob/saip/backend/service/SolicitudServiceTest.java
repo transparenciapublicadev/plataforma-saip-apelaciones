@@ -648,40 +648,28 @@ class SolicitudServiceTest {
     }
 
     @Test
-    void registrarEncauzamientoTotal_conDenegatoria_conservaDenegadaYAbreExpedienteNuevo() {
-        var origen = crearEntidad(1L, "MINEDU", true);
-        var destino = crearEntidad(2L, "MINSA", true);
+    void registrarEncauzamientoTotal_conDenegatoria_noAbreOtroExpediente() {
         var solicitud = crearSolicitud(1L, "SAIP-2026-10008", Solicitud.EstadoSolicitud.DENEGADA);
-        solicitud.setEntidad(origen);
+        solicitud.setEntidad(crearEntidad(1L, "MINEDU", true));
         solicitud.setFechaPresentacion(LocalDateTime.now());
         Respuesta respuesta = new Respuesta();
         respuesta.setTipoRespuesta(Respuesta.TipoRespuesta.DENEGACION_TOTAL);
         solicitud.setRespuesta(respuesta);
-
         when(solicitudRepository.findById(1L)).thenReturn(Optional.of(solicitud));
-        when(encauzamientoRepository.existsBySolicitud_IdSolicitudAndEstadoEncauzamientoIn(eq(1L), anyList()))
-                .thenReturn(false);
-        when(entidadRepository.findById(2L)).thenReturn(Optional.of(destino));
-        when(solicitudRepository.findMaxExpedienteNumber(anyString())).thenReturn(10008);
-        when(solicitudRepository.save(any(Solicitud.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(encauzamientoRepository.save(any(EncauzamientoSolicitud.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        EncauzamientoSolicitud resultado = solicitudService.registrarEncauzamiento(
-                1L,
-                new RegistrarEncauzamientoSolicitudRequest(
-                        2L,
-                        "La información solicitada corresponde a MINSA",
-                        "TOTAL",
-                        "Funcionario",
-                        null
-                )
-        );
-
-        assertThat(solicitud.getEntidad()).isEqualTo(origen);
-        assertThat(solicitud.getEstado()).isEqualTo(Solicitud.EstadoSolicitud.DENEGADA);
-        assertThat(resultado.getSolicitudDerivada().getEntidad()).isEqualTo(destino);
-        assertThat(resultado.getSolicitudDerivada().getEstado()).isEqualTo(Solicitud.EstadoSolicitud.RECEPCIONADA);
-        assertThat(resultado.getSolicitudDerivada().getRespuesta()).isNull();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> solicitudService.registrarEncauzamiento(
+                        1L,
+                        new RegistrarEncauzamientoSolicitudRequest(
+                                2L,
+                                "La información solicitada corresponde a MINSA",
+                                "TOTAL",
+                                "Funcionario",
+                                null
+                        )
+                ))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("estado válido");
+        verify(encauzamientoRepository, never()).save(any());
     }
 
     @Test

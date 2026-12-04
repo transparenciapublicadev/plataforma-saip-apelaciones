@@ -142,8 +142,9 @@ Cuando el ciudadano seleccione casilla electronica como medio de notificacion, e
 - Si solo parte de la informacion corresponde a otra entidad, la entidad receptora debe atender la parte de su competencia y clasificar el resultado como entrega parcial o denegatoria parcial.
 - Implementacion actual: `EncauzamientoSolicitud` registra solicitud, entidad origen, entidad destino, motivo, alcance `TOTAL` o `PARCIAL`, fecha de encauzamiento, fecha limite, estado, responsable, sustento y trazabilidad.
 - El backend solo permite encauzar SAIP en estados `RECEPCIONADA` o `EN_REVISION`, dentro de los 2 dias habiles desde la recepcion, hacia una entidad activa y distinta a la entidad origen.
-- Encauzamiento `TOTAL`: actualiza la entidad responsable de la SAIP a la entidad destino y mantiene la solicitud en revision.
-- Encauzamiento `PARCIAL`: conserva la SAIP en la entidad origen y registra la parte derivada para trazabilidad, sin duplicar la solicitud.
+- Validada por Kelly en el frontend: `funcionario-solicitud-detalle.component.ts` (`puedeEncauzar`, `puedeResponder`), `funcionario-dashboard.model.ts` (`canNavigateToResponse`), `solicitud-detalle.component.ts` (`puedeApelar`, `denegatoriaEncauzada`, `textoContinuacion`) y `ciudadano-dashboard.component.ts` (`encauzamientoCierraOrigen`, `denegatoriaEncauzada`).
+- Encauzamiento `TOTAL`: el origen conserva su entidad y su estado. La entidad de origen puede registrar después una respuesta. El destino abre un expediente nuevo y su plazo ordinario se cuenta desde ese ingreso. El ciudadano ve que el historial de este expediente termina en el encauzamiento y el número nuevo. Puede apelar este origen cuando queda denegado, respondido o vencido; no mientras sigue en recepción, revisión o precisión sin respuesta.
+- Encauzamiento `PARCIAL`: la SAIP sigue en la entidad de origen, sin expediente duplicado. El ciudadano ve el extremo derivado y el origen continúa su trámite.
 - No se permiten encauzamientos activos duplicados para la misma SAIP; los errores de regla de negocio responden con Problem Details RFC 9457.
 
 ### Liquidacion de costos y entrega fisica

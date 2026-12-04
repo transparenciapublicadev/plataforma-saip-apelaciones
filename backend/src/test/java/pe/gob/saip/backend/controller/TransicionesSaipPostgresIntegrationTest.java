@@ -523,14 +523,14 @@ class TransicionesSaipPostgresIntegrationTest {
     }
 
     /**
-     * Pendiente de definición: la regla escrita del total cambia la entidad y deja la solicitud en revisión.
-     * No dice si un expediente de origen separado puede recibir otra respuesta. Aquí se fija lo persistido:
-     * el origen conserva su entidad; su respuesta concurrente espera el bloqueo y queda registrada.
-     * La entidad destino y una tercera reciben 403 sin tomar ese bloqueo.
+     * El detalle web conserva el origen y abre otro expediente en el destino.
+     * El titular apela este origen cuando queda denegado; antes, no.
      */
     @Test void encauzamientoTotalConservaElOrigenYNiegaAOtrasEntidades() throws Exception {
         String destino=login("ajeno@example.invalid");
         String tercero=login("tercero@example.invalid");
+        String titular=login("persona@example.invalid");
+        String otroCiudadano=login("otra@example.invalid");
         long destinoFuncionarioId=jdbc.queryForObject("select id_usuario from usuarios where email='ajeno@example.invalid'",Long.class);
         String encauzar=json.writeValueAsString(Map.of("entidadDestinoId",otraEntidadId,"alcance","TOTAL",
                 "motivoEncauzamiento","Competencia de la entidad destinataria"));
@@ -538,50 +538,66 @@ class TransicionesSaipPostgresIntegrationTest {
                 .contentType("application/json").content(encauzar)).andExpect(status().isForbidden());
         mvc.perform(post(base()+"/encauzamientos").header("Authorization","Bearer "+tercero)
                 .contentType("application/json").content(encauzar)).andExpect(status().isForbidden());
-        String respuestaOrigen=respuesta("ENTREGA_TOTAL");
+        mvc.perform(post(base()+"/encauzamientos").header("Authorization","Bearer "+titular)
+                .contentType("application/json").content(encauzar)).andExpect(status().isForbidden());
+        mvc.perform(post(base()+"/encauzamientos").header("Authorization","Bearer "+otroCiudadano)
+                .contentType("application/json").content(encauzar)).andExpect(status().isForbidden());
+        String respuestaOrigen=respuesta("DENEGACION_TOTAL");
         mvc.perform(post("/api/respuestas").header("Authorization","Bearer "+destino)
                 .contentType("application/json").content(respuestaOrigen)).andExpect(status().isForbidden());
         mvc.perform(post("/api/respuestas").header("Authorization","Bearer "+tercero)
                 .contentType("application/json").content(respuestaOrigen)).andExpect(status().isForbidden());
-        try(var executor=Executors.newFixedThreadPool(3)) {
-            CountDownLatch derivado=new CountDownLatch(1), liberar=new CountDownLatch(1);
-            var derivacion=executor.submit(()->new TransactionTemplate(manager).execute(tx->{
-                try {
-                    mvc.perform(post(base()+"/encauzamientos").header("Authorization","Bearer "+token)
-                            .contentType("application/json").content(encauzar)).andExpect(status().isCreated());
-                    derivado.countDown();
-                    if(!liberar.await(20,TimeUnit.SECONDS)) throw new IllegalStateException("Timeout sintético");
-                } catch(Exception e){throw new IllegalStateException(e);}
-                return null;
-            }));
-            assertThat(derivado.await(10,TimeUnit.SECONDS)).isTrue();
-            var intentoOrigen=executor.submit(()->mvc.perform(post("/api/respuestas").header("Authorization","Bearer "+token)
-                    .contentType("application/json").content(respuestaOrigen)).andReturn().getResponse().getStatus());
-            var intentoDestino=executor.submit(()->mvc.perform(post("/api/respuestas").header("Authorization","Bearer "+destino)
-                    .contentType("application/json").content(respuestaOrigen)).andReturn().getResponse().getStatus());
-            try {
-                long fin=System.nanoTime()+TimeUnit.SECONDS.toNanos(12); long esperando=0;
-                while(System.nanoTime()<fin){
-                    esperando=jdbc.queryForObject("select count(*) from pg_stat_activity where datname=current_database() and wait_event_type='Lock' and query like '%solicitudes%'",Long.class);
-                    if(esperando>0) break;
-                    Thread.sleep(20);
-                }
-                assertThat(esperando).isPositive();
-            } finally {liberar.countDown();}
-            derivacion.get(15,TimeUnit.SECONDS);
-            assertThat(intentoDestino.get(20,TimeUnit.SECONDS)).isEqualTo(403);
-            assertThat(intentoOrigen.get(20,TimeUnit.SECONDS)).isEqualTo(201);
-        }
+        mvc.perform(post("/api/respuestas").header("Authorization","Bearer "+titular)
+                .contentType("application/json").content(respuestaOrigen)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/respuestas").header("Authorization","Bearer "+otroCiudadano)
+                .contentType("application/json").content(respuestaOrigen)).andExpect(status().isForbidden());
+        mvc.perform(post(base()+"/encauzamientos").header("Authorization","Bearer "+token)
+                .contentType("application/json").content(encauzar)).andExpect(status().isCreated());
         assertThat(jdbc.queryForObject("select id_entidad from solicitudes where id_solicitud=?",Long.class,solicitudId)).isEqualTo(entidadId);
-        assertThat(estado()).isEqualTo("RESPONDIDA");
-        assertThat(jdbc.queryForObject("select count(*) from respuestas where id_solicitud=?",Long.class,solicitudId)).isEqualTo(1L);
+        assertThat(estado()).isEqualTo("RECEPCIONADA");
+        assertThat(jdbc.queryForObject("select count(*) from respuestas where id_solicitud=?",Long.class,solicitudId)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from encauzamientos_solicitud",Long.class)).isEqualTo(1L);
         long derivada=jdbc.queryForObject("select id_solicitud_derivada from encauzamientos_solicitud",Long.class);
         assertThat(jdbc.queryForObject("select id_entidad from solicitudes where id_solicitud=?",Long.class,derivada)).isEqualTo(otraEntidadId);
-        mvc.perform(get(base()).header("Authorization","Bearer "+tercero)).andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("select estado from solicitudes where id_solicitud=?",String.class,derivada)).isEqualTo("RECEPCIONADA");
+        assertThat(jdbc.queryForObject("select cast(fecha_presentacion as date) from solicitudes where id_solicitud=?",LocalDate.class,derivada))
+                .isEqualTo(LocalDate.now());
+        assertThat(jdbc.queryForObject("select fecha_limite from solicitudes where id_solicitud=?",LocalDate.class,derivada))
+                .isEqualTo(DiasHabilesUtil.sumarDiasHabiles(LocalDate.now(), 10));
+        String expedienteDestino=jdbc.queryForObject("select expediente from solicitudes where id_solicitud=?",String.class,derivada);
+        mvc.perform(get(base()).header("Authorization","Bearer "+titular)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("RECEPCIONADA"))
+                .andExpect(jsonPath("$.encauzamientos[0].alcance").value("TOTAL"))
+                .andExpect(jsonPath("$.encauzamientos[0].expedienteDerivado").value(expedienteDestino));
+        mvc.perform(get("/api/solicitudes/"+derivada).header("Authorization","Bearer "+titular)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("RECEPCIONADA"))
+                .andExpect(jsonPath("$.expediente").value(expedienteDestino));
+        for (String ajeno : List.of(otroCiudadano, tercero)) {
+            mvc.perform(get(base()).header("Authorization","Bearer "+ajeno)).andExpect(status().isForbidden());
+            mvc.perform(get("/api/solicitudes/"+derivada).header("Authorization","Bearer "+ajeno)).andExpect(status().isForbidden());
+        }
         mvc.perform(get("/api/solicitudes/"+derivada).header("Authorization","Bearer "+token)).andExpect(status().isForbidden());
-        mvc.perform(get("/api/solicitudes/"+derivada).header("Authorization","Bearer "+tercero)).andExpect(status().isForbidden());
         mvc.perform(get(base()).header("Authorization","Bearer "+destino)).andExpect(status().isOk());
+        mvc.perform(get("/api/solicitudes/"+derivada).header("Authorization","Bearer "+destino)).andExpect(status().isOk());
+        String apelacion=json.writeValueAsString(Map.of("solicitudId",solicitudId,"ciudadanoId",ciudadanoId,
+                "fundamentos","El encauzamiento no cierra el pedido de este expediente"));
+        mvc.perform(post("/api/apelaciones").header("Authorization","Bearer "+titular)
+                .contentType("application/json").content(apelacion)).andExpect(status().isUnprocessableEntity());
+        for (String ajeno : List.of(otroCiudadano, token, destino, tercero)) {
+            mvc.perform(post("/api/apelaciones").header("Authorization","Bearer "+ajeno)
+                    .contentType("application/json").content(apelacion)).andExpect(status().isForbidden());
+        }
+        responder("","DENEGACION_TOTAL").andExpect(status().isCreated());
+        assertThat(estado()).isEqualTo("DENEGADA");
+        for (String ajeno : List.of(otroCiudadano, token, destino, tercero)) {
+            mvc.perform(post("/api/apelaciones").header("Authorization","Bearer "+ajeno)
+                    .contentType("application/json").content(apelacion)).andExpect(status().isForbidden());
+        }
+        String expediente=jdbc.queryForObject("select expediente from solicitudes where id_solicitud=?",String.class,solicitudId);
+        mvc.perform(post("/api/apelaciones").header("Authorization","Bearer "+titular)
+                .contentType("application/json").content(apelacion)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.solicitudExpediente").value(expediente))
+                .andExpect(jsonPath("$.expediente").isNotEmpty());
         mvc.perform(post("/api/respuestas").header("Authorization","Bearer "+destino)
                 .contentType("application/json").content(respuestaOrigen)).andExpect(status().isForbidden());
         mvc.perform(post("/api/respuestas").header("Authorization","Bearer "+tercero)
@@ -592,6 +608,10 @@ class TransicionesSaipPostgresIntegrationTest {
         mvc.perform(post("/api/respuestas").header("Authorization","Bearer "+token)
                 .contentType("application/json").content(respuestaDestino)).andExpect(status().isForbidden());
         mvc.perform(post("/api/respuestas").header("Authorization","Bearer "+tercero)
+                .contentType("application/json").content(respuestaDestino)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/respuestas").header("Authorization","Bearer "+titular)
+                .contentType("application/json").content(respuestaDestino)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/respuestas").header("Authorization","Bearer "+otroCiudadano)
                 .contentType("application/json").content(respuestaDestino)).andExpect(status().isForbidden());
         mvc.perform(post("/api/solicitudes/"+derivada+"/encauzamientos").header("Authorization","Bearer "+tercero)
                 .contentType("application/json").content(json.writeValueAsString(Map.of("entidadDestinoId",entidadId,
