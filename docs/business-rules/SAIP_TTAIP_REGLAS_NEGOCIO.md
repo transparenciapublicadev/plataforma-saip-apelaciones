@@ -26,7 +26,7 @@ Las siguientes reglas ya estan implementadas y validadas en el flujo actual:
 - El ciudadano puede registrar una apelacion externa sin SAIP local cuando la solicitud original fue tramitada fuera de la plataforma.
 - El TTAIP puede cerrar una apelacion con `ESTESE_A_LO_RESUELTO` o `NULIDAD_DEL_ACTO`, generando resolucion final, cedulas/notificaciones para ciudadano y entidad publica e historial del expediente.
 - SAIP soporta ampliacion de plazo comunicada hasta el dia habil 2 de atencion, con informe formal y cronograma de entregas parciales progresivas cuando corresponde.
-- SAIP soporta encauzamiento dentro de 2 dias habiles, con entidad origen, entidad destino, alcance total/parcial, motivo, responsable y trazabilidad.
+- SAIP soporta encauzamiento dentro de 4 dias habiles, con entidad origen, entidad destino, alcance total/parcial, motivo, responsable y trazabilidad.
 - SAIP soporta liquidacion/cupon de pago para entrega fisica o reproduccion fisica, con notificacion hasta el dia 9, plazo de recojo de 30 dias habiles y archivo por no recojo.
 - TTAIP soporta descargos de entidad despues de admision valida, con plazo de 7 dias habiles, suspension de plazo de resolucion y trazabilidad en el expediente.
 - TTAIP soporta suspensiones adicionales por informe oral e informacion complementaria, cada una por 3 dias habiles, con solicitante, motivo, responsable, estado, trazabilidad y recalculo de fecha limite de resolucion.
@@ -137,11 +137,11 @@ Cuando el ciudadano seleccione casilla electronica como medio de notificacion, e
 
 ### Encauzamiento
 
-- Si la entidad no es competente, debe encauzar la SAIP dentro de 2 dias habiles.
+- Si la entidad no es competente, debe encauzar la SAIP dentro de 4 dias habiles. Confirmado por Kelly: el máximo es 4 días hábiles, el valor que ya guarda `plazo_saip_encauzamiento`.
 - Si no encauza y luego deniega, o si el ciudadano apela/reclama, la responsabilidad queda en la entidad que recibio la solicitud.
 - Si solo parte de la informacion corresponde a otra entidad, la entidad receptora debe atender la parte de su competencia y clasificar el resultado como entrega parcial o denegatoria parcial.
 - Implementacion actual: `EncauzamientoSolicitud` registra solicitud, entidad origen, entidad destino, motivo, alcance `TOTAL` o `PARCIAL`, fecha de encauzamiento, fecha limite, estado, responsable, sustento y trazabilidad.
-- El backend solo permite encauzar SAIP en estados `RECEPCIONADA` o `EN_REVISION`, dentro de los 2 dias habiles desde la recepcion, hacia una entidad activa y distinta a la entidad origen.
+- El backend solo permite encauzar SAIP en estados `RECEPCIONADA` o `EN_REVISION`, dentro de los días hábiles configurados en `SAIP_ENCAUZAMIENTO` (4 en el Mapa, pág. 2 y leyenda pág. 9), hacia una entidad activa y distinta a la entidad origen. El mensaje de rechazo usa ese valor configurado.
 - Validada por Kelly en el frontend: `funcionario-solicitud-detalle.component.ts` (`puedeEncauzar`, `puedeResponder`), `funcionario-dashboard.model.ts` (`canNavigateToResponse`), `solicitud-detalle.component.ts` (`puedeApelar`, `denegatoriaEncauzada`, `textoContinuacion`) y `ciudadano-dashboard.component.ts` (`encauzamientoCierraOrigen`, `denegatoriaEncauzada`).
 - Encauzamiento `TOTAL`: el origen conserva su entidad y su estado. La entidad de origen puede registrar después una respuesta. El destino abre un expediente nuevo y su plazo ordinario se cuenta desde ese ingreso. El ciudadano ve que el historial de este expediente termina en el encauzamiento y el número nuevo. Puede apelar este origen cuando queda denegado, respondido o vencido; no mientras sigue en recepción, revisión o precisión sin respuesta.
 - Encauzamiento `PARCIAL`: la SAIP sigue en la entidad de origen, sin expediente duplicado. El ciudadano ve el extremo derivado y el origen continúa su trámite.

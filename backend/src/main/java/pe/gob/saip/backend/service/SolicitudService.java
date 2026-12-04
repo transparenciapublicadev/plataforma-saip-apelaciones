@@ -611,9 +611,10 @@ public class SolicitudService {
         LocalDate fechaRecepcion = solicitud.getFechaPresentacion() != null
                 ? solicitud.getFechaPresentacion().toLocalDate()
                 : hoy;
-        LocalDate fechaLimiteEncauzamiento = DiasHabilesUtil.sumarDiasHabiles(fechaRecepcion, diasVigentes("SAIP_ENCAUZAMIENTO", 4));
+        int diasEncauzamiento = diasVigentes("SAIP_ENCAUZAMIENTO", 4);
+        LocalDate fechaLimiteEncauzamiento = DiasHabilesUtil.sumarDiasHabiles(fechaRecepcion, diasEncauzamiento);
         if (hoy.isAfter(fechaLimiteEncauzamiento)) {
-            throw new IllegalArgumentException("El plazo de 4 días hábiles para encauzar la SAIP ya venció");
+            throw new IllegalArgumentException("El plazo de " + diasEncauzamiento + " días hábiles para encauzar la SAIP ya venció");
         }
 
         EncauzamientoSolicitud.AlcanceEncauzamiento alcance = parseAlcanceEncauzamiento(request.alcance());

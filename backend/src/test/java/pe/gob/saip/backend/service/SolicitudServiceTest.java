@@ -753,6 +753,26 @@ class SolicitudServiceTest {
     }
 
     @Test
+    void registrarEncauzamiento_fueraDePlazo_usaElValorConfigurado() {
+        var origen = crearEntidad(1L, "MINJUS", true);
+        var destino = crearEntidad(2L, "MINEDU", true);
+        var solicitud = crearSolicitud(1L, "SAIP-2026-00001", Solicitud.EstadoSolicitud.RECEPCIONADA);
+        solicitud.setEntidad(origen);
+        solicitud.setFechaPresentacion(LocalDateTime.now().minusDays(30));
+        when(solicitudRepository.findById(1L)).thenReturn(Optional.of(solicitud));
+        when(encauzamientoRepository.existsBySolicitud_IdSolicitudAndEstadoEncauzamientoIn(eq(1L), anyList()))
+                .thenReturn(false);
+        when(entidadRepository.findById(2L)).thenReturn(Optional.of(destino));
+        when(plazoCalculadorService.diasVigentes("SAIP_ENCAUZAMIENTO", 4)).thenReturn(6);
+
+        assertThatThrownBy(() -> solicitudService.registrarEncauzamiento(
+                1L,
+                new RegistrarEncauzamientoSolicitudRequest(2L, "Competencia de otra entidad", "TOTAL", "Funcionario", null)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("6 días hábiles");
+    }
+
+    @Test
     void registrarEncauzamiento_conMismaEntidad_debeLanzarReglaNegocio() {
         var origen = crearEntidad(1L, "MINJUS", true);
         var solicitud = crearSolicitud(1L, "SAIP-2026-00001", Solicitud.EstadoSolicitud.RECEPCIONADA);
