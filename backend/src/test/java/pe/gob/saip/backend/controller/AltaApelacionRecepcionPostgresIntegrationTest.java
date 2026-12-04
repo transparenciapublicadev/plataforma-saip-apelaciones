@@ -155,8 +155,12 @@ class AltaApelacionRecepcionPostgresIntegrationTest {
         var recepcion = recibir(vinculada(UUID.randomUUID().toString(),solicitudId),archivo("original.txt"));
         long apelacionId = recepcion.path("apelacion").path("id").asLong();
         LocalDate hoy = calendario.hoy();
+        var aperturaOriginal = jdbc.queryForObject(
+                "select fecha_apertura from expedientes_ttaip where id_apelacion=?",
+                java.sql.Timestamp.class, apelacionId);
         jdbc.update("update recepciones_alta_apelacion set fecha_recepcion=? where id_apelacion=?",hoy.atStartOfDay(),apelacionId);
         jdbc.update("update expedientes_ttaip set fecha_apertura=fecha_apertura - interval '30 days' where id_apelacion=?",apelacionId);
+        try {
         assertThat(plazoEnPanel(solicitudId).path("diasRestantes").asInt()).isEqualTo(7);
 
         LocalDate ultimoDia = hoy;
@@ -175,11 +179,17 @@ class AltaApelacionRecepcionPostgresIntegrationTest {
         jdbc.update("update apelaciones set calificacion_primera='ADMISIBLE' where id_apelacion=?",apelacionId);
         assertThat(plazoEnPanel(solicitudId).isMissingNode()).isTrue();
         jdbc.update("update apelaciones set calificacion_primera=null where id_apelacion=?",apelacionId);
+        jdbc.update("update expedientes_ttaip set fecha_apertura=? where id_apelacion=?",aperturaOriginal,apelacionId);
         jdbc.update("delete from recepciones_alta_apelacion where id_apelacion=?",apelacionId);
-        assertThat(plazoEnPanel(solicitudId).isMissingNode()).isTrue();
+        var plazoSinRecepcion = plazoEnPanel(solicitudId);
+        assertThat(plazoSinRecepcion.isMissingNode()).isFalse();
+        assertThat(plazoSinRecepcion.path("vencido").asBoolean()).isFalse();
         mvc.perform(get("/api/panel/solicitudes").param("etapa","tribunal")
                 .header("Authorization","Bearer "+login("otra@example.invalid")))
             .andExpect(status().isOk()).andExpect(jsonPath("$.contenido").isEmpty());
+        } finally {
+            jdbc.update("update expedientes_ttaip set fecha_apertura=? where id_apelacion=?",aperturaOriginal,apelacionId);
+        }
     }
     @Test void panelUsaLaRemisionRegistradaYNoLaPresentacionAnteLaEntidad() throws Exception {
         long solicitudId = solicitud();
