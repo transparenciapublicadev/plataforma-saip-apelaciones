@@ -117,8 +117,11 @@ class ConfiguracionSistemaPostgresIntegrationTest {
         assertThat(environment.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("validate");
         assertThat(environment.getProperty("spring.flyway.enabled")).isEqualTo("true");
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
-        assertThat(flyway.info().applied()).hasSize(28);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class)).isEqualTo(28);
+        var inventario = pe.gob.saip.backend.support.InventarioFlywayEsperado.versiones("db/migration", "db/seed");
+        assertThat(flyway.info().applied()).extracting(migracion -> migracion.getVersion().toString())
+                .containsExactlyElementsOf(inventario);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class))
+                .isEqualTo(inventario.size());
         var column = jdbc.queryForMap("""
                 SELECT data_type, numeric_precision, numeric_scale
                 FROM information_schema.columns WHERE table_schema='public'

@@ -72,7 +72,8 @@ class JwtAccountStatusPostgresIntegrationTest extends JwtAccountStatusIntegratio
     void validatesOriginalSchemaAndKeepsTheApiContractUnchanged() throws Exception {
         assertThat(environment.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("validate");
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
-        assertThat(flyway.info().applied()).hasSize(28);
+        assertThat(flyway.info().applied()).extracting(migracion -> migracion.getVersion().toString())
+                .containsExactlyElementsOf(pe.gob.saip.backend.support.InventarioFlywayEsperado.versiones("db/migration", "db/seed"));
         assertThat(jdbc.queryForObject("SELECT version()", String.class)).startsWith("PostgreSQL");
         var specification = mvc.perform(MockMvcRequestBuilders.get("/v3/api-docs")).andReturn();
         assertThat(specification.getResponse().getStatus()).isEqualTo(200);

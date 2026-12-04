@@ -98,9 +98,9 @@ class PrecisionSaipPostgresIntegrationTest extends PrecisionSaipIntegrationTest 
     void flywayAppliedOriginalMigrationsAndExportsCompleteContractOverHttp() throws Exception {
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
         assertThat(Arrays.stream(flyway.info().applied()).map(migration -> migration.getVersion().toString()))
-                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28");
+                .containsExactlyElementsOf(pe.gob.saip.backend.support.InventarioFlywayEsperado.versiones("db/migration", "db/seed"));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class))
-                .isEqualTo(28);
+                .isEqualTo(pe.gob.saip.backend.support.InventarioFlywayEsperado.versiones("db/migration", "db/seed").size());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE checksum IS NULL", Integer.class))
                 .isZero();
         assertThat(jdbc.queryForObject("SELECT version()", String.class)).startsWith("PostgreSQL");
