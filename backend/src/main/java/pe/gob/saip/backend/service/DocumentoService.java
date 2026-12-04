@@ -388,7 +388,7 @@ public class DocumentoService {
 
         return documentos.stream()
                 .filter(doc -> doc.getPresentacionAdmision() == null || puedeLeerPresentacion(doc))
-                .filter(doc -> !doc.isSoloInstitucionalTtaip() || autorizacion.esAdministradorOTtaip() || autorizacion.esFuncionario())
+                .filter(doc -> !doc.reservadoAlTribunal() || autorizacion.esAdministradorOTtaip())
                 .map(DocumentoMetadataDTO::from).toList();
     }
 
@@ -491,6 +491,18 @@ public class DocumentoService {
     }
 
     private void verificarAcceso(Documento documento) {
+        if (documento.isBorradorTtaip()) {
+            autorizacion.verificarTtaipOAdministrador();
+            return;
+        }
+        if (documento.isSoloInstitucionalTtaip()) {
+            if (documento.getExpedienteTtaip() == null) {
+                autorizacion.verificarTtaipOAdministrador();
+                return;
+            }
+            autorizacion.verificarExpedienteTtaipInstitucional(documento.getExpedienteTtaip().getId());
+            return;
+        }
         if (documento.getCumplimiento() != null) {
             var cumplimiento = documento.getCumplimiento();
             autorizacion.verificarApelacionAccesible(cumplimiento.getApelacion());
@@ -508,14 +520,6 @@ public class DocumentoService {
             if (!puedeLeerPresentacion(documento)) {
                 throw new org.springframework.security.access.AccessDeniedException("El escrito corresponde a la otra parte");
             }
-            return;
-        }
-        if (documento.isBorradorTtaip()) {
-            autorizacion.verificarTtaipOAdministrador();
-            return;
-        }
-        if (documento.isSoloInstitucionalTtaip()) {
-            autorizacion.verificarExpedienteTtaipInstitucional(documento.getExpedienteTtaip().getId());
             return;
         }
         if (documento.getEntregaParcial() != null) {

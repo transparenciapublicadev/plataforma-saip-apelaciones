@@ -224,8 +224,8 @@ public class ActosNotificacionTtaipService {
                 cedula.getTipoActo() == null ? "CEDULA" : cedula.getTipoActo(), n.getMedioNotificacion(),
                 "FISICA".equals(n.getMedioNotificacion()) ? n.getDireccionDestino() : n.getDestinatarioEmail(),
                 n.getEstado(), n.getFechaEficacia(), publicada(n), !r.isActosDocumentales() && cedula.getTipoActo() == null,
-                expediente, metadata(firmado(n)), metadata(archivo(n, Documento.TipoDocumento.CARGO_NOTIFICACION_TTAIP)),
-                metadata(archivo(n, Documento.TipoDocumento.ACUSE_NOTIFICACION_TTAIP)), anexos(r, expediente));
+                expediente, metadataVisible(firmado(n)), metadataVisible(archivo(n, Documento.TipoDocumento.CARGO_NOTIFICACION_TTAIP)),
+                metadataVisible(archivo(n, Documento.TipoDocumento.ACUSE_NOTIFICACION_TTAIP)), anexos(r, expediente));
     }
 
     private List<DocumentoMetadataDTO> anexos(Resolucion resolucion, boolean incluirExpediente) {
@@ -248,7 +248,7 @@ public class ActosNotificacionTtaipService {
         if (adjuntos == null) return;
         adjuntos.stream().filter(d -> d.getEstado() == Documento.EstadoDocumento.ACTIVO
                         && d.getPresentacionAdmision() == null
-                        && (!d.isSoloInstitucionalTtaip() || autorizacion.esFuncionario() || autorizacion.esAdministradorOTtaip()))
+                        && (!d.reservadoAlTribunal() || autorizacion.esAdministradorOTtaip()))
                 .map(DocumentoMetadataDTO::from).forEach(d -> resultado.putIfAbsent(d.id(), d));
     }
 
@@ -263,8 +263,11 @@ public class ActosNotificacionTtaipService {
                 .filter(d -> Objects.equals(d.getTipoDocumento(), tipo)).findFirst().orElse(null);
     }
 
-    private static DocumentoMetadataDTO metadata(Documento doc) {
-        return doc == null ? null : DocumentoMetadataDTO.from(doc);
+    private DocumentoMetadataDTO metadataVisible(Documento doc) {
+        if (doc == null || (doc.reservadoAlTribunal() && !autorizacion.esAdministradorOTtaip())) {
+            return null;
+        }
+        return DocumentoMetadataDTO.from(doc);
     }
 
     private static String extension(MultipartFile archivo) {

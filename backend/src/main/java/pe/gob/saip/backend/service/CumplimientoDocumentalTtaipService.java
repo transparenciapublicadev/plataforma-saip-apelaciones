@@ -259,6 +259,7 @@ public class CumplimientoDocumentalTtaipService {
         var adjuntos = verEntrega ? archivos.findByCumplimiento_IdCumplimientoAndEstadoOrderByIdDocumentoAsc(
                 c.getId(), Documento.EstadoDocumento.ACTIVO).stream()
                 .filter(d -> entidad || (tribunal && remitido) || d.getClaseAdjuntoCumplimiento().visibleAlAdministrado())
+                .filter(d -> tribunal || !d.reservadoAlTribunal())
                 .map(d -> new Adjunto(d.getClaseAdjuntoCumplimiento(), DocumentoMetadataDTO.from(d))).toList() : List.<Adjunto>of();
         return new FaseCumplimientoTtaip(c.getId(), c.getExpediente().getNumeroExpediente(),
                 c.getResolucion().getNumeroResolucion(), c.getEntidad().getNombre(), c.getEstadoCumplimiento(),

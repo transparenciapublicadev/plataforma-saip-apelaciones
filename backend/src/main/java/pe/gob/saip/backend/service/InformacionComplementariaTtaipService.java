@@ -138,7 +138,8 @@ public class InformacionComplementariaTtaipService {
 
     private Solicitud dto(SuspensionPlazoTtaip s) {
         var docs = archivos.findAllById(s.getDocumentosComplementarios().keySet()).stream()
-                .filter(d -> d.getEstado() == Documento.EstadoDocumento.ACTIVO).toList();
+                .filter(d -> d.getEstado() == Documento.EstadoDocumento.ACTIVO)
+                .filter(d -> !d.isBorradorTtaip()).toList();
         String estado = s.getFechaRespuestaComplementaria() != null ? "RESPONDIDA"
                 : s.getEstadoSuspension() == SuspensionPlazoTtaip.EstadoSuspension.CANCELADA ? "CANCELADA"
                 : pendiente(s) ? "PENDIENTE" : "VENCIDA";

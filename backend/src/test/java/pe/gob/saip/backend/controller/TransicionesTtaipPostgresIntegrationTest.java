@@ -160,9 +160,16 @@ class TransicionesTtaipPostgresIntegrationTest {
         long adjunto = requerimiento.path("adjuntos").get(0).path("id").asLong();
         long id = requerimiento.path("id").asLong();
         mvc.perform(get(info).header("Authorization", "Bearer " + ajeno)).andExpect(status().isForbidden());
+        var vistaEntidad = respuestaJson(mvc.perform(get(info).header("Authorization", "Bearer " + funcionario)))
+                .path("solicitudes").get(0);
+        assertThat(vistaEntidad.path("adjuntos").get(0).path("id").asLong()).isEqualTo(adjunto);
         mvc.perform(get("/api/documentos/" + adjunto + "/download").header("Authorization", "Bearer " + ciudadano))
                 .andExpect(status().isForbidden());
+        mvc.perform(get("/api/documentos/" + adjunto + "/download").header("Authorization", "Bearer " + ajeno))
+                .andExpect(status().isForbidden());
         mvc.perform(get("/api/documentos/" + adjunto + "/download").header("Authorization", "Bearer " + funcionario))
+                .andExpect(status().isOk()).andExpect(content().bytes(acta.getBytes()));
+        mvc.perform(get("/api/documentos/" + adjunto + "/download").header("Authorization", "Bearer " + tribunal))
                 .andExpect(status().isOk()).andExpect(content().bytes(acta.getBytes()));
         comando("calificacion/{id}/admitir", tribunal).andExpect(status().isConflict());
         String respuesta = info + "/" + id + "/respuesta";
@@ -173,6 +180,15 @@ class TransicionesTtaipPostgresIntegrationTest {
                 .header("Authorization", "Bearer " + funcionario))).path("solicitudes").get(0);
         assertThat(recibida.path("estado").asString()).isEqualTo("RESPONDIDA");
         assertThat(recibida.path("adjuntosRespuesta").size()).isEqualTo(2);
+        for (var archivo : recibida.path("adjuntosRespuesta")) {
+            long respuestaId = archivo.path("id").asLong();
+            mvc.perform(get("/api/documentos/" + respuestaId + "/download").header("Authorization", "Bearer " + funcionario))
+                    .andExpect(status().isOk());
+            mvc.perform(get("/api/documentos/" + respuestaId + "/download").header("Authorization", "Bearer " + ciudadano))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get("/api/documentos/" + respuestaId + "/download").header("Authorization", "Bearer " + ajeno))
+                    .andExpect(status().isForbidden());
+        }
 
         jdbc.update("update salas_ttaip set nombre='PRIMERA SALA' where nombre='Sala sintética'");
         String preparados = url + "/documentos-oficiales/PRIMERA_CALIFICACION/";

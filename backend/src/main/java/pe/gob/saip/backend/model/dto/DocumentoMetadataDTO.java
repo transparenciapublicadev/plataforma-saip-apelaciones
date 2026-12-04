@@ -6,6 +6,7 @@ import java.util.List;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import pe.gob.saip.backend.model.entity.Documento;
+import pe.gob.saip.backend.security.VisibilidadDocumentoInterno;
 
 @Schema(description = "Metadatos seguros de un documento almacenado; no expone claves ni rutas internas")
 public record DocumentoMetadataDTO(
@@ -56,6 +57,7 @@ public record DocumentoMetadataDTO(
         }
         return documentos.stream()
                 .filter(documento -> documento.getEstado() == Documento.EstadoDocumento.ACTIVO)
+                .filter(VisibilidadDocumentoInterno::visibleEnConsulta)
                 .sorted(Comparator.comparing(
                         Documento::getFechaCreacion,
                         Comparator.nullsLast(Comparator.reverseOrder())))

@@ -202,7 +202,8 @@ public class PresentacionesAdmisionTtaipService {
     }
 
     private Presentacion dto(PresentacionAdmisionTtaip p, boolean verEscrito, boolean tribunal) {
-        var todos = archivos.findByPresentacionAdmision_IdAndEstadoOrderByIdDocumentoAsc(p.getId(), Documento.EstadoDocumento.ACTIVO);
+        var todos = archivos.findByPresentacionAdmision_IdAndEstadoOrderByIdDocumentoAsc(p.getId(), Documento.EstadoDocumento.ACTIVO)
+                .stream().filter(d -> tribunal || !d.reservadoAlTribunal()).toList();
         var adjuntos = verEscrito ? todos.stream().filter(d -> d.getClaseAdjuntoAdmision() != Adjunto.RESPUESTA)
                 .map(DocumentoMetadataDTO::from).toList() : List.<DocumentoMetadataDTO>of();
         var respuesta = todos.stream().filter(d -> d.getClaseAdjuntoAdmision() == Adjunto.RESPUESTA)

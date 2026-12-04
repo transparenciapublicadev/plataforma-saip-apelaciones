@@ -3,6 +3,7 @@ package pe.gob.saip.backend.model.dto;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import pe.gob.saip.backend.model.entity.Documento;
+import pe.gob.saip.backend.security.VisibilidadDocumentoInterno;
 
 import java.util.List;
 
@@ -36,6 +37,7 @@ public record DocumentoDTO(
         }
         return documentos.stream()
                 .filter(documento -> documento.getEstado() == Documento.EstadoDocumento.ACTIVO)
+                .filter(VisibilidadDocumentoInterno::visibleEnConsulta)
                 .map(DocumentoDTO::from)
                 .toList();
     }

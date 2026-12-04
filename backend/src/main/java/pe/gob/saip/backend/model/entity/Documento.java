@@ -114,6 +114,11 @@ public class Documento {
     @Column(name = "solo_institucional_ttaip", nullable = false)
     private boolean soloInstitucionalTtaip;
 
+    /** Borrador o pieza interna del Tribunal: no sale en consultas ni descargas de las partes. */
+    public boolean reservadoAlTribunal() {
+        return borradorTtaip || soloInstitucionalTtaip;
+    }
+
     /** Expediente en el que el administrado presentó el archivo, cuando llegó por encauzamiento. */
     @Column(name = "expediente_origen", length = 40)
     private String expedienteOrigen;
