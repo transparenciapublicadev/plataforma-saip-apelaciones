@@ -250,7 +250,30 @@ public class PlazoCalculadorServiceImpl implements PlazoCalculadorService {
     @Override
     public LocalDate recepcionEfectiva(LocalDate fecha, Long entidadId) {
         if (fecha == null) return null;
-        return esDiaHabil(fecha, entidadId) ? fecha : siguienteDiaHabil(fecha, entidadId);
+        LocalDate dia = DiasHabilesUtil.recepcionEfectiva(fecha);
+        if (entidadId == null || feriadoRepository == null || dia == null) return dia;
+        List<FeriadoCalendario> suspensiones = feriadoRepository.findByActivoTrue();
+        int guardia = 0;
+        while (dia != null && guardia < 400 && suspensionLocal(dia, entidadId, suspensiones)) {
+            dia = DiasHabilesUtil.recepcionEfectiva(dia.plusDays(1));
+            guardia++;
+        }
+        return dia;
+    }
+
+    private boolean suspensionLocal(LocalDate fecha, Long entidadId, List<FeriadoCalendario> suspensiones) {
+        if (fecha == null || entidadId == null || suspensiones == null) return false;
+        for (FeriadoCalendario f : suspensiones) {
+            if (!"suspension".equals(f.getTipo()) || !Boolean.FALSE.equals(f.getAlcanceNacional()) || f.getFecha() == null) {
+                continue;
+            }
+            LocalDate fin = (f.getHasta() != null && !f.getHasta().isBefore(f.getFecha())) ? f.getHasta() : f.getFecha();
+            if (!fecha.isBefore(f.getFecha()) && !fecha.isAfter(fin)
+                    && f.getEntidadesIds() != null && f.getEntidadesIds().contains(String.valueOf(entidadId))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

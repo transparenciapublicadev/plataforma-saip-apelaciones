@@ -45,6 +45,21 @@ public final class DiasHabilesUtil {
     }
 
     /**
+     * Fecha efectiva de una presentación. Sábado, domingo o feriado pasan al
+     * siguiente día hábil, y ese día es el día 0.
+     */
+    public static LocalDate recepcionEfectiva(LocalDate fecha) {
+        if (fecha == null) {
+            return null;
+        }
+        LocalDate dia = fecha;
+        while (!esDiaHabil(dia)) {
+            dia = dia.plusDays(1);
+        }
+        return dia;
+    }
+
+    /**
      * Feriado nacional, Jueves o Viernes Santo, o día no laborable del sector público ya fijado.
      * El conjunto fijo sigue el mismo calendario que el cálculo de la ampliación.
      */

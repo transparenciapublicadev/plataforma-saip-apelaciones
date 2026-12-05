@@ -295,10 +295,19 @@ public class SolicitudService {
                     .filter(Objects::nonNull)
                     .max(Comparator.naturalOrder());
             if (ultimaSubsanacion.isPresent()) {
-                return ultimaSubsanacion.get().toLocalDate();
+                return fechaEfectiva(ultimaSubsanacion.get().toLocalDate(), solicitud);
             }
         }
-        return solicitud.getFechaPresentacion().toLocalDate();
+        return fechaEfectiva(solicitud.getFechaPresentacion().toLocalDate(), solicitud);
+    }
+
+    private LocalDate fechaEfectiva(LocalDate presentada, Solicitud solicitud) {
+        if (presentada == null) {
+            return null;
+        }
+        Long entidadId = solicitud.getEntidad() != null ? solicitud.getEntidad().getId() : null;
+        LocalDate efectiva = plazoCalculadorService.recepcionEfectiva(presentada, entidadId);
+        return efectiva != null ? efectiva : presentada;
     }
 
     /** Map authorized accessible solicitudes to DTO within a read-only transactional boundary. */
@@ -622,7 +631,8 @@ public class SolicitudService {
                 ? solicitud.getFechaPresentacion().toLocalDate()
                 : hoy;
         int diasEncauzamiento = diasVigentes("SAIP_ENCAUZAMIENTO", 4);
-        LocalDate fechaLimiteEncauzamiento = DiasHabilesUtil.sumarDiasHabiles(fechaRecepcion, diasEncauzamiento);
+        LocalDate fechaLimiteEncauzamiento = DiasHabilesUtil.sumarDiasHabiles(
+                fechaEfectiva(fechaRecepcion, solicitud), diasEncauzamiento);
         if (hoy.isAfter(fechaLimiteEncauzamiento)) {
             throw new IllegalArgumentException("El plazo de " + diasEncauzamiento + " días hábiles para encauzar la SAIP ya venció");
         }
@@ -681,7 +691,8 @@ public class SolicitudService {
         derivada.setCanalNotificacion(origen.getCanalNotificacion() != null
                 ? origen.getCanalNotificacion() : Solicitud.CanalNotificacion.CASILLA_ELECTRONICA);
         derivada.setFechaPresentacion(hoy.atStartOfDay());
-        derivada.setFechaLimite(DiasHabilesUtil.sumarDiasHabiles(hoy, diasVigentes("SAIP_ATENCION", 10)));
+        derivada.setFechaLimite(DiasHabilesUtil.sumarDiasHabiles(
+                fechaEfectiva(hoy, derivada), diasVigentes("SAIP_ATENCION", 10)));
         Solicitud guardada = solicitudRepository.save(derivada);
         Solicitud creada = guardada != null ? guardada : derivada;
         documentoService.copiarDocumentosDelAdministrado(origen, creada);
@@ -957,7 +968,8 @@ public class SolicitudService {
                 "%s - Subsanación registrada por %s; la solicitud vuelve a revisión.".formatted(ahora, responsable)));
 
         solicitud.setEstado(Solicitud.EstadoSolicitud.EN_REVISION);
-        solicitud.setFechaLimite(DiasHabilesUtil.sumarDiasHabiles(ahora.toLocalDate(), diasVigentes("SAIP_ATENCION", 10)));
+        solicitud.setFechaLimite(DiasHabilesUtil.sumarDiasHabiles(
+                fechaEfectiva(ahora.toLocalDate(), solicitud), diasVigentes("SAIP_ATENCION", 10)));
         solicitudRepository.save(solicitud);
         return observacionRepository.save(observacion);
     }

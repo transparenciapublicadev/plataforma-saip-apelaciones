@@ -151,8 +151,10 @@ public class Solicitud {
     protected void onCreate() {
         fechaPresentacion = LocalDateTime.now();
         // El alta usa los días de atención guardados en Plazos y calendario.
+        // Sábado, domingo o feriado cuentan desde el siguiente día hábil.
+        LocalDate presentada = LocalDate.now(ClockConfig.ZONA_LIMA);
         fechaLimite = DiasHabilesUtil.sumarDiasHabiles(
-                LocalDate.now(ClockConfig.ZONA_LIMA), PlazoAtencionVigente.dias());
+                DiasHabilesUtil.recepcionEfectiva(presentada), PlazoAtencionVigente.dias());
         if (estado == null) {
             estado = EstadoSolicitud.RECEPCIONADA;
         }
@@ -204,7 +206,8 @@ public class Solicitud {
 
     /**
      * Días hábiles que siguen vigentes hasta la fecha límite guardada.
-     * Si hubo subsanación, el ancla es esa fecha; si no, la presentación.
+     * El ancla es la fecha efectiva de la última subsanación, o de la presentación
+     * si no hubo subsanación. Antes de esa fecha el saldo es el plazo completo.
      * Negativo si ya venció.
      */
     public int getDiasRestantes() {
@@ -217,10 +220,10 @@ public class Solicitud {
 
     private LocalDate anclaDelPlazoGuardado() {
         LocalDate subsanacion = ultimaFechaSubsanacion();
-        if (subsanacion != null) {
-            return subsanacion;
-        }
-        return fechaPresentacion == null ? null : fechaPresentacion.toLocalDate();
+        LocalDate presentada = subsanacion != null
+                ? subsanacion
+                : (fechaPresentacion == null ? null : fechaPresentacion.toLocalDate());
+        return DiasHabilesUtil.recepcionEfectiva(presentada);
     }
 
     private LocalDate ultimaFechaSubsanacion() {

@@ -29,17 +29,20 @@ public class ElevacionApelacionTtaipService {
     private final SolicitudService solicitudService;
     private final CiudadanoService ciudadanoService;
     private final ExpedienteTtaipService expedienteTtaipService;
+    private final PlazoCalculadorService plazoCalculadorService;
 
     public ElevacionApelacionTtaipService(ElevacionApelacionTtaipRepository elevacionRepository,
                                           ApelacionService apelacionService,
                                           SolicitudService solicitudService,
                                           CiudadanoService ciudadanoService,
-                                          ExpedienteTtaipService expedienteTtaipService) {
+                                          ExpedienteTtaipService expedienteTtaipService,
+                                          PlazoCalculadorService plazoCalculadorService) {
         this.elevacionRepository = elevacionRepository;
         this.apelacionService = apelacionService;
         this.solicitudService = solicitudService;
         this.ciudadanoService = ciudadanoService;
         this.expedienteTtaipService = expedienteTtaipService;
+        this.plazoCalculadorService = plazoCalculadorService;
     }
 
     @Transactional
@@ -76,9 +79,13 @@ public class ElevacionApelacionTtaipService {
         elevacion.setApelacion(saved);
         elevacion.setEntidadOrigen(entidadOrigen);
         elevacion.setFechaPresentacionAnteEntidad(request.fechaPresentacionAnteEntidad());
-        elevacion.setFechaLimiteElevacion(DiasHabilesUtil.sumarDiasHabiles(
-                request.fechaPresentacionAnteEntidad(),
-                DIAS_HABILES_ELEVACION));
+        Long entidadId = entidadOrigen.getId();
+        LocalDate efectiva = plazoCalculadorService.recepcionEfectiva(
+                request.fechaPresentacionAnteEntidad(), entidadId);
+        if (efectiva == null) {
+            efectiva = request.fechaPresentacionAnteEntidad();
+        }
+        elevacion.setFechaLimiteElevacion(DiasHabilesUtil.sumarDiasHabiles(efectiva, DIAS_HABILES_ELEVACION));
         elevacion.setReferenciaCargoPresentacion(request.referenciaCargoPresentacion().trim());
         elevacion.setObservacion(normalizarNullable(request.observacion()));
         elevacion.setEstadoElevacion(ElevacionApelacionTtaip.EstadoElevacion.PENDIENTE);

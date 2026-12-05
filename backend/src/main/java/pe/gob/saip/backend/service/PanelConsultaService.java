@@ -105,6 +105,10 @@ public class PanelConsultaService {
         LocalDate inicio = observations.stream().filter(o -> "SUBSANADA".equals(str(o,"estado")))
             .map(o -> day(o,"fecha_subsanacion")).filter(Objects::nonNull).max(Comparator.naturalOrder())
             .orElseGet(() -> day(r,"fecha_presentacion"));
+        if (inicio != null) {
+            LocalDate efectiva = calendario.recepcionEfectiva(inicio, id(r, "id_entidad"));
+            if (efectiva != null) inicio = efectiva;
+        }
         return new PanelSolicitudDTO(id(r,"id_solicitud"),str(r,"expediente"),str(r,"asunto"),str(r,"descripcion"),str(r,"estado"),
             str(r,"prioridad"),str(r,"tipo_informacion"),text(r,"fecha_presentacion"),text(r,"fecha_limite"),limit==null?null:DiasHabilesUtil.diasHabilesVigentes(inicio, limit, hoy),
             id(r,"id_ciudadano"),str(r,"ciudadano_nombre"),id(r,"id_entidad"),str(r,"entidad_nombre"),str(r,"entidad_acronimo"),str(r,"etapa"),
