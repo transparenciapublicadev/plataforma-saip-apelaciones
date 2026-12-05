@@ -108,8 +108,8 @@ Cuando el ciudadano seleccione casilla electronica como medio de notificacion, e
 
 ### Plazos SAIP
 
-- La entidad tiene 2 dias habiles despues de recibir la SAIP para evaluar requisitos minimos y observar si corresponde.
-- Si la entidad no observa dentro de 2 días hábiles, el trámite continúa con normalidad; el plazo corre desde el día 1 en que ingresó la SAIP.
+- La entidad tiene 2 dias habiles, contados desde la fecha efectiva de la presentacion, para evaluar requisitos minimos y observar si corresponde. El dia 1 es el dia habil siguiente a esa fecha.
+- Si la entidad no observa dentro de esos 2 dias habiles, el tramite continua con normalidad. El plazo de atencion sigue contandose desde la fecha efectiva.
 - El plazo ordinario de atencion es de 10 dias habiles.
 - Lo presentado en sabado, domingo o feriado se considera presentado el siguiente dia habil. Esa es la fecha efectiva y el dia 0. El dia 1 es el dia habil siguiente a la fecha efectiva.
 - Presentada el sabado 5/12/2026, la fecha efectiva es el lunes 7/12/2026 y el dia 1 es el jueves 10/12/2026, porque el 8 y el 9 son feriado.
@@ -118,11 +118,11 @@ Cuando el ciudadano seleccione casilla electronica como medio de notificacion, e
 
 ### Subsanacion y observacion
 
-- La entidad puede observar la SAIP dentro de los 2 primeros dias habiles.
+- La entidad puede observar la SAIP dentro de los 2 primeros dias habiles contados desde la fecha efectiva de la presentacion. El dia 1 es el dia habil siguiente a esa fecha.
 - La observacion aplica cuando faltan requisitos minimos, especialmente identificacion, pedido concreto o firma/constancia equivalente.
 - El ciudadano tiene 2 dias habiles desde la notificacion para subsanar.
 - Si subsana, la solicitud vuelve a revision y luego a tramite si cumple.
-- Implementacion actual: `ObservacionSolicitud` registra motivo, fecha de observacion, fecha limite de subsanacion, fecha de subsanacion, comentario/documento de subsanacion, estado, responsables y trazabilidad. Al observar, la SAIP pasa a `PENDIENTE_INFORMACION`; al subsanar correctamente vuelve a `EN_REVISION` y `fechaLimite` se recalcula desde la fecha efectiva de la subsanacion mas los dias habiles de `SAIP_ATENCION`; si vence sin subsanacion, la observacion queda `NO_SUBSANADA` y la solicitud se cierra como `CONCLUIDA` segun el modelo actual.
+- Implementacion actual: el plazo de 2 dias habiles para observar se cuenta desde la fecha efectiva de la presentacion. `ObservacionSolicitud` registra motivo, fecha de observacion, fecha limite de subsanacion, fecha de subsanacion, comentario/documento de subsanacion, estado, responsables y trazabilidad. Al observar, la SAIP pasa a `PENDIENTE_INFORMACION`; al subsanar correctamente vuelve a `EN_REVISION` y `fechaLimite` se recalcula desde la fecha efectiva de la subsanacion mas los dias habiles de `SAIP_ATENCION`; si vence sin subsanacion, la observacion queda `NO_SUBSANADA` y la solicitud se cierra como `CONCLUIDA` segun el modelo actual.
 
 ### Ampliacion de plazo
 

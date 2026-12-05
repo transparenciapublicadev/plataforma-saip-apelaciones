@@ -889,7 +889,8 @@ public class SolicitudService {
                 ? solicitud.getFechaPresentacion().toLocalDate()
                 : hoy;
         int diasObservacion = diasVigentes("SAIP_OBSERVACION", 2);
-        LocalDate fechaLimiteObservacion = DiasHabilesUtil.sumarDiasHabiles(fechaRecepcion, diasObservacion);
+        LocalDate fechaLimiteObservacion = DiasHabilesUtil.sumarDiasHabiles(
+                fechaEfectiva(fechaRecepcion, solicitud), diasObservacion);
         if (hoy.isAfter(fechaLimiteObservacion)) {
             throw new IllegalArgumentException("El plazo de " + diasObservacion + " días hábiles para observar la SAIP ya venció");
         }

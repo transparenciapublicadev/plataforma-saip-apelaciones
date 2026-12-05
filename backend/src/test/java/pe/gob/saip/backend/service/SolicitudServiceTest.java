@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -310,6 +311,37 @@ class SolicitudServiceTest {
                 ))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("plazo de 2 días hábiles");
+    }
+
+    @ParameterizedTest(name = "presentada {0}: el día 1 es {1} y el último día es {2}")
+    @CsvSource({
+            "2026-11-28,2026-12-01,2026-12-02",
+            "2026-12-05,2026-12-10,2026-12-11"
+    })
+    void observarCuentaDesdeLaFechaEfectiva(LocalDate presentada, LocalDate diaUno, LocalDate ultimoDia) {
+        assertThat(DiasHabilesUtil.sumarDiasHabiles(DiasHabilesUtil.recepcionEfectiva(presentada), 1)).isEqualTo(diaUno);
+        var solicitud = crearSolicitud(1L, "SAIP-2026-00001", Solicitud.EstadoSolicitud.RECEPCIONADA);
+        solicitud.setFechaPresentacion(presentada.atTime(9, 0));
+        when(solicitudRepository.findById(1L)).thenReturn(Optional.of(solicitud));
+        when(observacionRepository.existsBySolicitud_IdSolicitudAndEstado(
+                eq(1L), eq(ObservacionSolicitud.EstadoObservacion.PENDIENTE_SUBSANACION)))
+                .thenReturn(false);
+        when(observacionRepository.save(any(ObservacionSolicitud.class))).thenAnswer(inv -> inv.getArgument(0));
+        var pedido = new ObservarSolicitudRequest("Falta precisar la información solicitada", "Funcionario");
+
+        try (MockedStatic<LocalDate> dias = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
+            dias.when(LocalDate::now).thenReturn(ultimoDia);
+            assertThat(solicitudService.observarSolicitud(1L, pedido).getEstado())
+                    .isEqualTo(ObservacionSolicitud.EstadoObservacion.PENDIENTE_SUBSANACION);
+        }
+
+        solicitud.setEstado(Solicitud.EstadoSolicitud.RECEPCIONADA);
+        try (MockedStatic<LocalDate> dias = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
+            dias.when(LocalDate::now).thenReturn(ultimoDia.plusDays(1));
+            assertThatThrownBy(() -> solicitudService.observarSolicitud(1L, pedido))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("plazo de 2 días hábiles");
+        }
     }
 
     @Test
