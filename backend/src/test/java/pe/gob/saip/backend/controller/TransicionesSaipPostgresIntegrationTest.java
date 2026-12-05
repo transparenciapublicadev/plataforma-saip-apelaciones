@@ -547,9 +547,9 @@ class TransicionesSaipPostgresIntegrationTest {
                 join observaciones_solicitud o on o.id_solicitud=s.id_solicitud
                 where o.id_observacion=?
                 """, LocalDate.class, id))
-                .isEqualTo(DiasHabilesUtil.sumarDiasHabiles(
+                .isEqualTo(DiasHabilesUtil.sumarDiasHabiles(DiasHabilesUtil.recepcionEfectiva(
                         jdbc.queryForObject("select cast(fecha_subsanacion as date) from observaciones_solicitud where id_observacion=?",
-                                LocalDate.class, id), 10));
+                                LocalDate.class, id)), 10));
         mvc.perform(post(ruta).header("Authorization","Bearer "+ciudadano).contentType("application/json")
             .content("{\"comentarioSubsanacion\":\"Preciso que el periodo solicitado es 2025\"}"))
             .andExpect(status().isConflict());
