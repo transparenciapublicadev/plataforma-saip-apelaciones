@@ -39,6 +39,17 @@ class CalendarioPlazosTest {
     }
 
     @Test
+    fun sabado5DeDiciembreEsEfectivoEl7YElDia1EsEl10() {
+        val presentada = LocalDate.of(2026, 12, 5)
+        val efectiva = CalendarioPlazos.recepcionEfectiva(presentada)
+        assertEquals(LocalDate.of(2026, 12, 7), efectiva)
+        assertEquals(LocalDate.of(2026, 12, 10), CalendarioPlazos.sumarHabiles(efectiva, 1))
+        val saldo = CalendarioPlazos.saldoSegundaCalificacion("2026-12-05", presentada)
+        assertEquals(7, saldo?.restantes)
+        assertEquals(LocalDate.of(2026, 12, 18), saldo?.limite)
+    }
+
+    @Test
     fun sabadoPrimeroDeSegundaCalificacionQuedan7YLimite11DeDiciembre() {
         val saldo = CalendarioPlazos.saldoSegundaCalificacion("2026-11-28", LocalDate.of(2026, 11, 28))
         assertEquals(7, saldo?.restantes)

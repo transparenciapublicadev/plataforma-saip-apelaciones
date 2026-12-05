@@ -666,7 +666,7 @@ export function plazoAtencionSAIP(
   }
   const ent = s.entidad ?? null;
   const subsanada = s.precision?.respuesta ? aISO(s.precision.fechaRespuesta) : null;
-  const inicio = subsanada ?? recepcionEfectiva(pres, cfg, ent);
+  const inicio = recepcionEfectiva(subsanada ?? pres, cfg, ent);
   const diasAtencion = cfg.plazos['SAIP_ATENCION'] ?? 10;
   const calculado = sumarHabiles(inicio, diasAtencion, cfg, ent);
   const guardado = aISO(s.fechaLimite);
