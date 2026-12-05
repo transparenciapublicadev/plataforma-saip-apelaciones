@@ -113,7 +113,7 @@ Cuando el ciudadano seleccione casilla electronica como medio de notificacion, e
 - El plazo ordinario de atencion es de 10 dias habiles.
 - El conteo inicia el dia habil siguiente a la recepcion.
 - Si la SAIP ingresa fuera de horario laboral, se considera recibida el siguiente dia habil y el plazo inicia al dia habil posterior.
-- La subsanacion de una observacion reinicia la logica de recepcion: si ingresa fuera de horario, se toma el siguiente dia habil.
+- Al subsanar, el plazo de atencion de la entidad se recalcula desde la fecha de subsanacion. El dia 1 es el dia habil siguiente y el vencimiento es esa fecha mas el plazo de atencion en dias habiles. Queda pendiente de confirmar con Kelly si un sabado, domingo o feriado cuenta como dia 0.
 
 ### Subsanacion y observacion
 
@@ -121,7 +121,7 @@ Cuando el ciudadano seleccione casilla electronica como medio de notificacion, e
 - La observacion aplica cuando faltan requisitos minimos, especialmente identificacion, pedido concreto o firma/constancia equivalente.
 - El ciudadano tiene 2 dias habiles desde la notificacion para subsanar.
 - Si subsana, la solicitud vuelve a revision y luego a tramite si cumple.
-- Implementacion actual: `ObservacionSolicitud` registra motivo, fecha de observacion, fecha limite de subsanacion, fecha de subsanacion, comentario/documento de subsanacion, estado, responsables y trazabilidad. Al observar, la SAIP pasa a `PENDIENTE_INFORMACION`; al subsanar correctamente vuelve a `EN_REVISION`; si vence sin subsanacion, la observacion queda `NO_SUBSANADA` y la solicitud se cierra como `CONCLUIDA` segun el modelo actual.
+- Implementacion actual: `ObservacionSolicitud` registra motivo, fecha de observacion, fecha limite de subsanacion, fecha de subsanacion, comentario/documento de subsanacion, estado, responsables y trazabilidad. Al observar, la SAIP pasa a `PENDIENTE_INFORMACION`; al subsanar correctamente vuelve a `EN_REVISION` y `fechaLimite` se recalcula desde la fecha de subsanacion mas los dias habiles de `SAIP_ATENCION`; si vence sin subsanacion, la observacion queda `NO_SUBSANADA` y la solicitud se cierra como `CONCLUIDA` segun el modelo actual.
 
 ### Ampliacion de plazo
 
@@ -282,6 +282,7 @@ El sistema permite dos canales compatibles para una apelacion vinculada a una SA
 
 - Aplica solo si hubo inadmisibilidad y el ciudadano subsano.
 - Plazo: 7 dias habiles contados desde el dia habil siguiente a la subsanacion valida.
+- Pendiente de confirmar con Kelly: si la subsanacion ingresa en sabado, domingo o feriado, si ese dia cuenta como dia 0 o si se considera recibida el siguiente dia habil. La web y el movil hoy mueven esa fecha antes de contar; eso no es una regla confirmada.
 - Puede terminar en admision/admisibilidad o improcedencia.
 - La notificación eficaz a la entidad inicia el plazo de resolución. Con ambas notificaciones acreditadas, la segunda calificación admitida pasa a resolución final.
 

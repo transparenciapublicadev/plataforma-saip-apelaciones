@@ -2,10 +2,14 @@ package pe.gob.saip.backend.service;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pe.gob.saip.backend.model.dto.ActualizarEntregaParcialRequest;
 import pe.gob.saip.backend.model.dto.ActualizarLiquidacionCostoRequest;
@@ -40,6 +44,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -332,6 +337,45 @@ class SolicitudServiceTest {
                 .isEqualTo(DiasHabilesUtil.sumarDiasHabiles(resultado.getFechaSubsanacion().toLocalDate(), 10));
         assertThat(solicitud.getEstado()).isEqualTo(Solicitud.EstadoSolicitud.EN_REVISION);
         verify(solicitudRepository).save(solicitud);
+    }
+
+    static Stream<Arguments> subsanacionesDeAtencion() {
+        return Stream.of(
+                Arguments.of(LocalDate.of(2026, 11, 27), LocalDate.of(2026, 11, 30)),
+                Arguments.of(LocalDate.of(2026, 11, 28), LocalDate.of(2026, 11, 30)),
+                Arguments.of(LocalDate.of(2026, 7, 24), LocalDate.of(2026, 7, 30)),
+                Arguments.of(LocalDate.of(2026, 7, 25), LocalDate.of(2026, 7, 30))
+        );
+    }
+
+    @ParameterizedTest(name = "subsanación {0}: el día 1 es {1}")
+    @MethodSource("subsanacionesDeAtencion")
+    void subsanarReiniciaLaAtencionDesdeElDiaHabilSiguiente(LocalDate fecha, LocalDate diaUno) {
+        var solicitud = crearSolicitud(1L, "SAIP-2026-00001", Solicitud.EstadoSolicitud.PENDIENTE_INFORMACION);
+        solicitud.setFechaPresentacion(fecha.minusDays(15).atStartOfDay());
+        solicitud.setFechaLimite(fecha.minusDays(1));
+        var observacion = new ObservacionSolicitud();
+        observacion.setIdObservacion(20L);
+        observacion.setSolicitud(solicitud);
+        observacion.setEstado(ObservacionSolicitud.EstadoObservacion.PENDIENTE_SUBSANACION);
+        observacion.setFechaLimiteSubsanacion(fecha.plusDays(2));
+        when(solicitudRepository.findById(1L)).thenReturn(Optional.of(solicitud));
+        when(observacionRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(observacion));
+        when(observacionRepository.save(observacion)).thenReturn(observacion);
+        LocalDateTime instante = fecha.atTime(11, 0);
+
+        try (MockedStatic<LocalDate> dias = mockStatic(LocalDate.class, CALLS_REAL_METHODS);
+             MockedStatic<LocalDateTime> instantes = mockStatic(LocalDateTime.class, CALLS_REAL_METHODS)) {
+            dias.when(LocalDate::now).thenReturn(fecha);
+            instantes.when(LocalDateTime::now).thenReturn(instante);
+            solicitudService.subsanarSolicitud(
+                    1L, 20L, new SubsanarSolicitudRequest("Preciso el pedido requerido", null, null, "Ciudadano"));
+        }
+
+        assertThat(observacion.getFechaSubsanacion().toLocalDate()).isEqualTo(fecha);
+        assertThat(DiasHabilesUtil.sumarDiasHabiles(fecha, 1)).isEqualTo(diaUno);
+        assertThat(solicitud.getFechaLimite()).isEqualTo(DiasHabilesUtil.sumarDiasHabiles(fecha, 10));
+        assertThat(solicitud.getEstado()).isEqualTo(Solicitud.EstadoSolicitud.EN_REVISION);
     }
 
     @Test
