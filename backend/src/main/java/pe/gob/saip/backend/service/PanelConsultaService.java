@@ -141,16 +141,13 @@ public class PanelConsultaService {
             return null;
         }
         LocalDate recepcion = date(row,"a_recepcion_tribunal");
-        boolean presentacionDirecta = recepcion != null && Boolean.TRUE.equals(flag(row, "recepcion_directa_ciudadano"));
         if (recepcion == null) recepcion = day(row, "a_apertura_tribunal");
         LocalDate hoy = calendario.hoy();
         if (recepcion == null || recepcion.isAfter(hoy)) {
             return null;
         }
-        if (presentacionDirecta) {
-            LocalDate efectiva = calendario.recepcionEfectiva(recepcion, id(row, "a_entidad_id"));
-            if (efectiva != null) recepcion = efectiva;
-        }
+        LocalDate efectiva = calendario.recepcionEfectiva(recepcion, id(row, "a_entidad_id"));
+        if (efectiva != null) recepcion = efectiva;
         int suspendidos = Math.toIntExact(id(row, "dias_suspension_primera"));
         LocalDate limite = calendario.calcularFechaVencimiento(recepcion, DIAS_PRIMERA_CALIFICACION + suspendidos);
         boolean vencido = hoy.isAfter(limite);

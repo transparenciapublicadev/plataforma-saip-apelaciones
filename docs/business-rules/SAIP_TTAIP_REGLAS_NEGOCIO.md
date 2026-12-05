@@ -258,7 +258,7 @@ El sistema permite dos canales compatibles para una apelacion vinculada a una SA
 
 ### Primera calificacion
 
-- Plazo: 7 dias habiles desde el dia habil siguiente de la llegada al TTAIP. En la elevacion esa llegada es la fecha de elevacion, aunque la entidad la haya hecho tarde. En la presentacion directa o externa, si cae en sabado, domingo o feriado, la fecha efectiva es el siguiente dia habil y ese dia es el dia 0.
+- Plazo: 7 dias habiles desde el dia habil siguiente a la fecha efectiva de llegada al TTAIP. Si esa llegada cae en sabado, domingo o feriado, la fecha efectiva es el siguiente dia habil y ese dia es el dia 0. El dia 1 es el dia habil siguiente. La misma regla vale para la elevacion, la presentacion directa o externa y la admision excepcional. Una elevacion tardia cuenta desde esa llegada, no desde la presentacion ante la entidad.
 - Puede emitir:
   - Admisibilidad: el recurso queda apto y se notifica a ciudadano y entidad.
   - Inadmisibilidad: defectos subsanables; se notifica solo al recurrente/ciudadano.

@@ -228,8 +228,43 @@ class AltaApelacionRecepcionPostgresIntegrationTest {
             .andExpect(status().isOk());
         jdbc.update("update recepciones_alta_apelacion set fecha_recepcion=fecha_recepcion - interval '30 days' where id_apelacion=?",apelacionId);
         var plazo = plazoEnPanel(solicitudId);
+        LocalDate llegada = calendario.recepcionEfectiva(calendario.hoy(), entidadId);
         assertThat(plazo.path("diasRestantes").asInt()).isEqualTo(7);
-        assertThat(plazo.path("fechaLimite").asString()).isEqualTo(calendario.calcularFechaVencimiento(calendario.hoy(), 7).toString());
+        assertThat(plazo.path("fechaLimite").asString()).isEqualTo(calendario.calcularFechaVencimiento(llegada, 7).toString());
+    }
+    @Test void panelElevadaDelSabado5DeDiciembreUsaLaFechaEfectiva() throws Exception {
+        long solicitudId = solicitud();
+        var datos = vinculada(UUID.randomUUID().toString(), solicitudId);
+        datos.put("modalidad", "ANTE_ENTIDAD");
+        datos.put("fechaPresentacionAnteEntidad", calendario.hoy().toString());
+        datos.put("referenciaCargoPresentacion", "Cargo sintético");
+        long apelacionId = recibir(datos, archivo("original.txt")).path("apelacion").path("id").asLong();
+        var funcionario = new Funcionario();
+        funcionario.setEmail("elevacion-sabado@example.invalid");
+        funcionario.setPassword(encoder.encode("Sintetico-2026!"));
+        funcionario.setNombreCompleto("Funcionario sintético");
+        funcionario.setTipoUsuario(Usuario.TipoUsuario.FUNCIONARIO);
+        funcionario.setEntidad(entidades.findById(entidadId).orElseThrow());
+        funcionarios.saveAndFlush(funcionario);
+        mvc.perform(post("/api/apelaciones/" + apelacionId + "/elevacion/elevar")
+                .header("Authorization", "Bearer " + login(funcionario.getEmail())).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("responsableEntidad", "Funcionario sintético", "referenciaExpedienteElevado", "Remisión sintética"))))
+            .andExpect(status().isOk());
+        LocalDate llegada = LocalDate.of(2026, 12, 5);
+        jdbc.update("update elevaciones_apelacion_ttaip set fecha_elevacion_ttaip=? where id_apelacion=?",
+                llegada.atTime(12, 0), apelacionId);
+        LocalDate efectiva = calendario.recepcionEfectiva(llegada, entidadId);
+        assertThat(efectiva).isEqualTo(LocalDate.of(2026, 12, 7));
+        assertThat(calendario.calcularFechaVencimiento(efectiva, 1)).isEqualTo(LocalDate.of(2026, 12, 10));
+        var plazo = plazoEnPanel(solicitudId);
+        assertThat(plazo.path("fechaLimite").asString()).isEqualTo("2026-12-18");
+        assertThat(jdbc.queryForObject(
+                "select cast(fecha_elevacion_ttaip as date) from elevaciones_apelacion_ttaip where id_apelacion=?",
+                LocalDate.class, apelacionId)).isEqualTo(llegada);
+        if (!calendario.hoy().isAfter(efectiva)) {
+            assertThat(plazo.path("diasRestantes").asInt()).isEqualTo(7);
+            assertThat(plazo.path("vencido").asBoolean()).isFalse();
+        }
     }
     @Test void panelDirectaDelSabado5DeDiciembreUsaLaFechaEfectiva() throws Exception {
         long solicitudId = solicitud();

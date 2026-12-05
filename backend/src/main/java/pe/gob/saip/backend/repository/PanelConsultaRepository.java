@@ -65,7 +65,6 @@ public class PanelConsultaRepository {
             when ev.id_apelacion is null and ra.modalidad in ('DIRECTA_TTAIP','EXTERNA')
                 then cast(ra.fecha_recepcion as date)
         end a_recepcion_tribunal,
-        (ev.id_apelacion is null and ra.modalidad in ('DIRECTA_TTAIP','EXTERNA')) recepcion_directa_ciudadano,
         cast(ex.fecha_apertura at time zone 'America/Lima' as date) a_apertura_tribunal,
         cast(sr.fecha_recepcion as date) inicio_segunda_calificacion,
         dc.fecha_requerimiento_cumplimiento inicio_cumplimiento,
