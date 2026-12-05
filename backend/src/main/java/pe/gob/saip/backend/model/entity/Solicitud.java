@@ -8,13 +8,16 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
+import org.hibernate.LazyInitializationException;
 import pe.gob.saip.backend.config.ClockConfig;
 import pe.gob.saip.backend.util.DiasHabilesUtil;
 import pe.gob.saip.backend.util.PlazoAtencionVigente;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 @Data
 @NoArgsConstructor
@@ -200,15 +203,42 @@ public class Solicitud {
     }
 
     /**
-     * Calcula días hábiles restantes hasta la fecha límite.
+     * Días hábiles que siguen vigentes hasta la fecha límite guardada.
+     * Si hubo subsanación, el ancla es esa fecha; si no, la presentación.
      * Negativo si ya venció.
      */
     public int getDiasRestantes() {
         if (fechaLimite == null) {
             return 0;
         }
-        LocalDate ancla = fechaPresentacion == null ? null : fechaPresentacion.toLocalDate();
-        return DiasHabilesUtil.diasHabilesVigentes(ancla, fechaLimite, LocalDate.now(ClockConfig.ZONA_LIMA));
+        return DiasHabilesUtil.diasHabilesVigentes(
+                anclaDelPlazoGuardado(), fechaLimite, LocalDate.now(ClockConfig.ZONA_LIMA));
+    }
+
+    private LocalDate anclaDelPlazoGuardado() {
+        LocalDate subsanacion = ultimaFechaSubsanacion();
+        if (subsanacion != null) {
+            return subsanacion;
+        }
+        return fechaPresentacion == null ? null : fechaPresentacion.toLocalDate();
+    }
+
+    private LocalDate ultimaFechaSubsanacion() {
+        try {
+            if (observaciones == null) {
+                return null;
+            }
+            return observaciones.stream()
+                    .filter(observacion -> observacion != null
+                            && observacion.getEstado() == ObservacionSolicitud.EstadoObservacion.SUBSANADA)
+                    .map(ObservacionSolicitud::getFechaSubsanacion)
+                    .filter(Objects::nonNull)
+                    .max(Comparator.naturalOrder())
+                    .map(LocalDateTime::toLocalDate)
+                    .orElse(null);
+        } catch (LazyInitializationException ex) {
+            return null;
+        }
     }
 
     /**

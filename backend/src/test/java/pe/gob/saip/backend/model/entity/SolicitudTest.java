@@ -3,14 +3,21 @@ package pe.gob.saip.backend.model.entity;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.MockedStatic;
 
+import pe.gob.saip.backend.config.ClockConfig;
 import pe.gob.saip.backend.util.DiasHabilesUtil;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 
 class SolicitudTest {
 
@@ -104,5 +111,26 @@ class SolicitudTest {
         Solicitud s = crearSolicitud(Solicitud.EstadoSolicitud.RECEPCIONADA, DiasHabilesUtil.sumarDiasHabiles(hoy, 10));
         s.setFechaPresentacion(hoy.atTime(9, 30));
         assertThat(s.getDiasRestantes()).isEqualTo(10);
+    }
+
+    @ParameterizedTest(name = "subsanación el {0}: el saldo de ese día es el plazo completo")
+    @MethodSource("fechasDeSubsanacion")
+    void getDiasRestantes_elDiaDeLaSubsanacionConservaElPlazoCompleto(LocalDate fecha) {
+        LocalDate limite = DiasHabilesUtil.sumarDiasHabiles(fecha, 10);
+        Solicitud s = crearSolicitud(Solicitud.EstadoSolicitud.EN_REVISION, limite);
+        s.setFechaPresentacion(fecha.minusDays(20).atStartOfDay());
+        ObservacionSolicitud observacion = new ObservacionSolicitud();
+        observacion.setEstado(ObservacionSolicitud.EstadoObservacion.SUBSANADA);
+        observacion.setFechaSubsanacion(fecha.atTime(11, 0));
+        s.setObservaciones(List.of(observacion));
+
+        try (MockedStatic<LocalDate> reloj = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
+            reloj.when(() -> LocalDate.now(ClockConfig.ZONA_LIMA)).thenReturn(fecha);
+            assertThat(s.getDiasRestantes()).isEqualTo(10);
+        }
+    }
+
+    static Stream<LocalDate> fechasDeSubsanacion() {
+        return Stream.of(LocalDate.of(2026, 11, 27), LocalDate.of(2026, 11, 28));
     }
 }
