@@ -108,7 +108,8 @@ class SolicitudTest {
     @Test
     void getDiasRestantes_elDiaDeRegistro_conservaLosDiezDiasHabiles() {
         LocalDate hoy = LocalDate.now();
-        Solicitud s = crearSolicitud(Solicitud.EstadoSolicitud.RECEPCIONADA, DiasHabilesUtil.sumarDiasHabiles(hoy, 10));
+        LocalDate efectiva = DiasHabilesUtil.recepcionEfectiva(hoy);
+        Solicitud s = crearSolicitud(Solicitud.EstadoSolicitud.RECEPCIONADA, DiasHabilesUtil.sumarDiasHabiles(efectiva, 10));
         s.setFechaPresentacion(hoy.atTime(9, 30));
         assertThat(s.getDiasRestantes()).isEqualTo(10);
     }
@@ -116,7 +117,8 @@ class SolicitudTest {
     @ParameterizedTest(name = "subsanación el {0}: el saldo de ese día es el plazo completo")
     @MethodSource("fechasDeSubsanacion")
     void getDiasRestantes_elDiaDeLaSubsanacionConservaElPlazoCompleto(LocalDate fecha) {
-        LocalDate limite = DiasHabilesUtil.sumarDiasHabiles(fecha, 10);
+        LocalDate efectiva = DiasHabilesUtil.recepcionEfectiva(fecha);
+        LocalDate limite = DiasHabilesUtil.sumarDiasHabiles(efectiva, 10);
         Solicitud s = crearSolicitud(Solicitud.EstadoSolicitud.EN_REVISION, limite);
         s.setFechaPresentacion(fecha.minusDays(20).atStartOfDay());
         ObservacionSolicitud observacion = new ObservacionSolicitud();
@@ -131,6 +133,9 @@ class SolicitudTest {
     }
 
     static Stream<LocalDate> fechasDeSubsanacion() {
-        return Stream.of(LocalDate.of(2026, 11, 27), LocalDate.of(2026, 11, 28));
+        return Stream.of(
+                LocalDate.of(2026, 11, 27),
+                LocalDate.of(2026, 11, 28),
+                LocalDate.of(2026, 12, 5));
     }
 }

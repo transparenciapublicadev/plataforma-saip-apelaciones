@@ -1,6 +1,9 @@
 package pe.gob.saip.backend.service;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -22,6 +25,8 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -43,8 +48,17 @@ class ElevacionApelacionTtaipServiceTest {
     @Mock
     ExpedienteTtaipService expedienteTtaipService;
 
+    @Mock
+    PlazoCalculadorService plazoCalculadorService;
+
     @InjectMocks
     ElevacionApelacionTtaipService service;
+
+    @BeforeEach
+    void fechaEfectivaNacional() {
+        lenient().when(plazoCalculadorService.recepcionEfectiva(any(LocalDate.class), nullable(Long.class)))
+                .thenAnswer(inv -> DiasHabilesUtil.recepcionEfectiva(inv.getArgument(0)));
+    }
 
     @Test
     void registrarPresentacionAnteEntidad_debeReservarApelacionYCalcularDosDiasHabiles() {
@@ -73,9 +87,34 @@ class ElevacionApelacionTtaipServiceTest {
         assertThat(apelacion.getEstado()).isEqualTo(Apelacion.EstadoApelacion.PENDIENTE_ELEVACION);
         assertThat(apelacion.getExpedienteTtaip()).isNull();
         assertThat(apelacion.getElevacion().getFechaLimiteElevacion())
-                .isEqualTo(DiasHabilesUtil.sumarDiasHabiles(fechaPresentacion, 2));
+                .isEqualTo(DiasHabilesUtil.sumarDiasHabiles(DiasHabilesUtil.recepcionEfectiva(fechaPresentacion), 2));
         assertThat(apelacion.getElevacion().getEstadoElevacion())
                 .isEqualTo(ElevacionApelacionTtaip.EstadoElevacion.PENDIENTE);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "2026-11-27, 2026-12-01",
+            "2026-11-28, 2026-12-02",
+            "2026-12-05, 2026-12-11"
+    })
+    void elevacionUsaLaMismaFechaEfectivaQueLaColaDelTribunal(LocalDate presentada, LocalDate limite) {
+        Solicitud solicitud = crearSolicitud();
+        when(solicitudService.findById(15L)).thenReturn(Optional.of(solicitud));
+        when(ciudadanoService.findById(10L)).thenReturn(Optional.of(solicitud.getCiudadano()));
+        when(apelacionService.save(any(Apelacion.class))).thenAnswer(invocation -> {
+            Apelacion apelacion = invocation.getArgument(0);
+            apelacion.setIdApelacion(30L);
+            return apelacion;
+        });
+        when(elevacionRepository.save(any(ElevacionApelacionTtaip.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Apelacion apelacion = service.registrarPresentacionAnteEntidad(new CrearApelacionAnteEntidadRequest(
+                15L, 10L, "Fundamentos suficientes para presentar la apelación ante la entidad pública.",
+                presentada, "cargo-entidad-001.pdf", null));
+
+        assertThat(apelacion.getElevacion().getFechaLimiteElevacion()).isEqualTo(limite);
     }
 
     @Test

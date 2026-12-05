@@ -636,7 +636,7 @@ class TransicionesSaipPostgresIntegrationTest {
         assertThat(jdbc.queryForObject("select cast(fecha_presentacion as date) from solicitudes where id_solicitud=?",LocalDate.class,derivada))
                 .isEqualTo(LocalDate.now());
         assertThat(jdbc.queryForObject("select fecha_limite from solicitudes where id_solicitud=?",LocalDate.class,derivada))
-                .isEqualTo(DiasHabilesUtil.sumarDiasHabiles(LocalDate.now(), 10));
+                .isEqualTo(DiasHabilesUtil.sumarDiasHabiles(DiasHabilesUtil.recepcionEfectiva(LocalDate.now()), 10));
         String expedienteDestino=jdbc.queryForObject("select expediente from solicitudes where id_solicitud=?",String.class,derivada);
         mvc.perform(get(base()).header("Authorization","Bearer "+titular)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("RECEPCIONADA"))

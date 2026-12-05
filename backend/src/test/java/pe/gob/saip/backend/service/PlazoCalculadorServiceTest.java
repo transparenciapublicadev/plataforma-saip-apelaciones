@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import pe.gob.saip.backend.config.ClockConfig;
+import pe.gob.saip.backend.util.DiasHabilesUtil;
 import pe.gob.saip.backend.model.dto.CalendarioAnioResumenDTO;
 import pe.gob.saip.backend.model.entity.FeriadoCalendario;
 import pe.gob.saip.backend.repository.FeriadoCalendarioRepository;
@@ -35,6 +36,20 @@ class PlazoCalculadorServiceTest {
                 ClockConfig.ZONA_LIMA
         );
         this.plazoCalculadorService = new PlazoCalculadorServiceImpl(fixedClock, feriadoRepository);
+    }
+
+    @Test
+    @DisplayName("El sábado 5/12/2026 es efectivo el lunes 7 y el día 1 es el jueves 10")
+    void recepcionEfectiva_casoKelly() {
+        LocalDate presentada = LocalDate.of(2026, 12, 5);
+        LocalDate efectiva = plazoCalculadorService.recepcionEfectiva(presentada, null);
+
+        assertThat(efectiva).isEqualTo(LocalDate.of(2026, 12, 7));
+        assertThat(DiasHabilesUtil.sumarDiasHabiles(efectiva, 1)).isEqualTo(LocalDate.of(2026, 12, 10));
+        assertThat(plazoCalculadorService.recepcionEfectiva(LocalDate.of(2026, 11, 28), null))
+                .isEqualTo(LocalDate.of(2026, 11, 30));
+        assertThat(DiasHabilesUtil.sumarDiasHabiles(LocalDate.of(2026, 11, 30), 1))
+                .isEqualTo(LocalDate.of(2026, 12, 1));
     }
 
     @Test

@@ -111,9 +111,10 @@ Cuando el ciudadano seleccione casilla electronica como medio de notificacion, e
 - La entidad tiene 2 dias habiles despues de recibir la SAIP para evaluar requisitos minimos y observar si corresponde.
 - Si la entidad no observa dentro de 2 días hábiles, el trámite continúa con normalidad; el plazo corre desde el día 1 en que ingresó la SAIP.
 - El plazo ordinario de atencion es de 10 dias habiles.
-- El conteo inicia el dia habil siguiente a la recepcion.
-- Si la SAIP ingresa fuera de horario laboral, se considera recibida el siguiente dia habil y el plazo inicia al dia habil posterior.
-- Al subsanar, el plazo de atencion de la entidad se recalcula desde la fecha de subsanacion. El dia 1 es el dia habil siguiente y el vencimiento es esa fecha mas el plazo de atencion en dias habiles. Queda pendiente de confirmar con Kelly si un sabado, domingo o feriado cuenta como dia 0.
+- Lo presentado en sabado, domingo o feriado se considera presentado el siguiente dia habil. Esa es la fecha efectiva y el dia 0. El dia 1 es el dia habil siguiente a la fecha efectiva.
+- Presentada el sabado 5/12/2026, la fecha efectiva es el lunes 7/12/2026 y el dia 1 es el jueves 10/12/2026, porque el 8 y el 9 son feriado.
+- El alta de la SAIP usa esa fecha efectiva, tambien si ingresa fuera de horario en sabado, domingo o feriado. El plazo de atencion se cuenta desde la fecha efectiva.
+- Al subsanar, el plazo de atencion de la entidad se recalcula desde la fecha efectiva de la subsanacion. El dia 1 es el dia habil siguiente a esa fecha y el vencimiento es esa fecha mas el plazo de atencion en dias habiles.
 
 ### Subsanacion y observacion
 
@@ -121,7 +122,7 @@ Cuando el ciudadano seleccione casilla electronica como medio de notificacion, e
 - La observacion aplica cuando faltan requisitos minimos, especialmente identificacion, pedido concreto o firma/constancia equivalente.
 - El ciudadano tiene 2 dias habiles desde la notificacion para subsanar.
 - Si subsana, la solicitud vuelve a revision y luego a tramite si cumple.
-- Implementacion actual: `ObservacionSolicitud` registra motivo, fecha de observacion, fecha limite de subsanacion, fecha de subsanacion, comentario/documento de subsanacion, estado, responsables y trazabilidad. Al observar, la SAIP pasa a `PENDIENTE_INFORMACION`; al subsanar correctamente vuelve a `EN_REVISION` y `fechaLimite` se recalcula desde la fecha de subsanacion mas los dias habiles de `SAIP_ATENCION`; si vence sin subsanacion, la observacion queda `NO_SUBSANADA` y la solicitud se cierra como `CONCLUIDA` segun el modelo actual.
+- Implementacion actual: `ObservacionSolicitud` registra motivo, fecha de observacion, fecha limite de subsanacion, fecha de subsanacion, comentario/documento de subsanacion, estado, responsables y trazabilidad. Al observar, la SAIP pasa a `PENDIENTE_INFORMACION`; al subsanar correctamente vuelve a `EN_REVISION` y `fechaLimite` se recalcula desde la fecha efectiva de la subsanacion mas los dias habiles de `SAIP_ATENCION`; si vence sin subsanacion, la observacion queda `NO_SUBSANADA` y la solicitud se cierra como `CONCLUIDA` segun el modelo actual.
 
 ### Ampliacion de plazo
 
@@ -224,10 +225,10 @@ El sistema permite dos canales compatibles para una apelacion vinculada a una SA
 
 ### Elevacion por entidad
 
-- Si el ciudadano presenta la apelacion ante la entidad, esta tiene 2 dias habiles para elevarla al TTAIP.
+- Si el ciudadano presenta la apelacion ante la entidad, esta tiene 2 dias habiles para elevarla al TTAIP, contados desde la fecha efectiva de esa presentacion.
 - Si la entidad omite elevar el recurso, el ciudadano puede comunicarlo al TTAIP adjuntando prueba de presentacion.
 - El TTAIP puede admitir excepcionalmente el recurso, sin perjuicio de la responsabilidad de la entidad.
-- Implementacion actual: `ElevacionApelacionTtaip` registra apelacion, entidad de origen, fecha de presentacion, fecha limite calculada en 2 dias habiles, cargo, referencia de remision, responsables, prueba de omision, estado y trazabilidad.
+- Implementacion actual: `ElevacionApelacionTtaip` registra apelacion, entidad de origen, fecha de presentacion, fecha limite calculada en 2 dias habiles desde la fecha efectiva, cargo, referencia de remision, responsables, prueba de omision, estado y trazabilidad.
 - Estados operativos: `PENDIENTE`, `ELEVADA`, `VENCIDA_NO_ELEVADA`, `COMUNICADA_POR_CIUDADANO` y `ADMITIDA_EXCEPCIONALMENTE`.
 - Una apelacion en `PENDIENTE_ELEVACION` no puede aparecer en primera calificacion ni abrir `ExpedienteTtaip`.
 - La elevacion o admision excepcional cambia la apelacion a `EN_CALIFICACION_1`, abre el expediente TTAIP, asigna sala y miembros y conserva la modalidad de ingreso en la trazabilidad.
@@ -281,8 +282,7 @@ El sistema permite dos canales compatibles para una apelacion vinculada a una SA
 ### Segunda calificacion
 
 - Aplica solo si hubo inadmisibilidad y el ciudadano subsano.
-- Plazo: 7 dias habiles contados desde el dia habil siguiente a la subsanacion valida.
-- Pendiente de confirmar con Kelly: si la subsanacion ingresa en sabado, domingo o feriado, si ese dia cuenta como dia 0 o si se considera recibida el siguiente dia habil. La web y el movil hoy mueven esa fecha antes de contar; eso no es una regla confirmada.
+- Plazo: 7 dias habiles contados desde el dia habil siguiente a la fecha efectiva de la subsanacion valida. Si esa subsanacion cae en sabado, domingo o feriado, la fecha efectiva es el siguiente dia habil.
 - Puede terminar en admision/admisibilidad o improcedencia.
 - La notificación eficaz a la entidad inicia el plazo de resolución. Con ambas notificaciones acreditadas, la segunda calificación admitida pasa a resolución final.
 

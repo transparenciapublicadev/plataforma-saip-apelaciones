@@ -87,6 +87,8 @@ class SolicitudServiceTest {
     @BeforeEach void bloqueos() {
         lenient().when(solicitudRepository.findByIdForUpdate(anyLong()))
             .thenAnswer(inv -> solicitudRepository.findById(inv.getArgument(0)));
+        lenient().when(plazoCalculadorService.recepcionEfectiva(any(LocalDate.class), nullable(Long.class)))
+            .thenAnswer(inv -> DiasHabilesUtil.recepcionEfectiva(inv.getArgument(0)));
     }
 
     private Solicitud crearSolicitud(Long id, String expediente, Solicitud.EstadoSolicitud estado) {
@@ -334,7 +336,8 @@ class SolicitudServiceTest {
         assertThat(resultado.getEstado()).isEqualTo(ObservacionSolicitud.EstadoObservacion.SUBSANADA);
         assertThat(resultado.getFechaSubsanacion()).isNotNull();
         assertThat(solicitud.getFechaLimite())
-                .isEqualTo(DiasHabilesUtil.sumarDiasHabiles(resultado.getFechaSubsanacion().toLocalDate(), 10));
+                .isEqualTo(DiasHabilesUtil.sumarDiasHabiles(
+                        DiasHabilesUtil.recepcionEfectiva(resultado.getFechaSubsanacion().toLocalDate()), 10));
         assertThat(solicitud.getEstado()).isEqualTo(Solicitud.EstadoSolicitud.EN_REVISION);
         verify(solicitudRepository).save(solicitud);
     }
@@ -342,9 +345,10 @@ class SolicitudServiceTest {
     static Stream<Arguments> subsanacionesDeAtencion() {
         return Stream.of(
                 Arguments.of(LocalDate.of(2026, 11, 27), LocalDate.of(2026, 11, 30)),
-                Arguments.of(LocalDate.of(2026, 11, 28), LocalDate.of(2026, 11, 30)),
+                Arguments.of(LocalDate.of(2026, 11, 28), LocalDate.of(2026, 12, 1)),
                 Arguments.of(LocalDate.of(2026, 7, 24), LocalDate.of(2026, 7, 30)),
-                Arguments.of(LocalDate.of(2026, 7, 25), LocalDate.of(2026, 7, 30))
+                Arguments.of(LocalDate.of(2026, 7, 25), LocalDate.of(2026, 7, 31)),
+                Arguments.of(LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 10))
         );
     }
 
@@ -372,9 +376,10 @@ class SolicitudServiceTest {
                     1L, 20L, new SubsanarSolicitudRequest("Preciso el pedido requerido", null, null, "Ciudadano"));
         }
 
+        LocalDate efectiva = DiasHabilesUtil.recepcionEfectiva(fecha);
         assertThat(observacion.getFechaSubsanacion().toLocalDate()).isEqualTo(fecha);
-        assertThat(DiasHabilesUtil.sumarDiasHabiles(fecha, 1)).isEqualTo(diaUno);
-        assertThat(solicitud.getFechaLimite()).isEqualTo(DiasHabilesUtil.sumarDiasHabiles(fecha, 10));
+        assertThat(DiasHabilesUtil.sumarDiasHabiles(efectiva, 1)).isEqualTo(diaUno);
+        assertThat(solicitud.getFechaLimite()).isEqualTo(DiasHabilesUtil.sumarDiasHabiles(efectiva, 10));
         assertThat(solicitud.getEstado()).isEqualTo(Solicitud.EstadoSolicitud.EN_REVISION);
     }
 
@@ -676,7 +681,8 @@ class SolicitudServiceTest {
 
         assertThat(resultado.getAlcance()).isEqualTo(EncauzamientoSolicitud.AlcanceEncauzamiento.TOTAL);
         assertThat(resultado.getEstadoEncauzamiento()).isEqualTo(EncauzamientoSolicitud.EstadoEncauzamiento.DERIVADO);
-        assertThat(resultado.getFechaLimiteEncauzamiento()).isEqualTo(DiasHabilesUtil.sumarDiasHabiles(LocalDate.now(), 4));
+        assertThat(resultado.getFechaLimiteEncauzamiento()).isEqualTo(
+                DiasHabilesUtil.sumarDiasHabiles(DiasHabilesUtil.recepcionEfectiva(LocalDate.now()), 4));
         assertThat(solicitud.getEntidad()).isEqualTo(origen);
         assertThat(solicitud.getEstado()).isEqualTo(Solicitud.EstadoSolicitud.RECEPCIONADA);
         assertThat(resultado.getSolicitudDerivada()).isNotNull();
@@ -685,7 +691,7 @@ class SolicitudServiceTest {
         assertThat(resultado.getSolicitudDerivada().getExpediente()).isEqualTo("SAIP-" + LocalDate.now().getYear() + "-00042");
         assertThat(resultado.getSolicitudDerivada().getAsunto()).isEqualTo(solicitud.getAsunto());
         assertThat(resultado.getSolicitudDerivada().getFechaLimite())
-                .isEqualTo(DiasHabilesUtil.sumarDiasHabiles(LocalDate.now(), 10));
+                .isEqualTo(DiasHabilesUtil.sumarDiasHabiles(DiasHabilesUtil.recepcionEfectiva(LocalDate.now()), 10));
         assertThat(resultado.getTrazabilidad()).contains("Expediente de destino: SAIP-" + LocalDate.now().getYear() + "-00042");
         verify(encauzamientoRepository).save(any(EncauzamientoSolicitud.class));
         verify(documentoService).copiarDocumentosDelAdministrado(eq(solicitud), eq(resultado.getSolicitudDerivada()));
