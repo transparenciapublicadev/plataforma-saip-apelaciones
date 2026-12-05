@@ -14,7 +14,7 @@ import java.time.format.DateTimeParseException
  */
 object CalendarioPlazos {
     val ZONA: ZoneId = ZoneId.of("America/Lima")
-    const val DIAS_SEGUNDA_CALIFICACION = 10
+    const val DIAS_SEGUNDA_CALIFICACION = 7
     const val MARCA_SUBSANACION = "\n\n--- SUBSANACIÓN ---\n"
 
     private val FERIADOS_FIJOS = setOf(

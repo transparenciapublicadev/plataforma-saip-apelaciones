@@ -39,36 +39,36 @@ class CalendarioPlazosTest {
     }
 
     @Test
-    fun sabadoPrimeroDeSegundaCalificacionQuedan10YLimite16DeDiciembre() {
+    fun sabadoPrimeroDeSegundaCalificacionQuedan7YLimite11DeDiciembre() {
         val saldo = CalendarioPlazos.saldoSegundaCalificacion("2026-11-28", LocalDate.of(2026, 11, 28))
-        assertEquals(10, saldo?.restantes)
-        assertEquals(LocalDate.of(2026, 12, 16), saldo?.limite)
+        assertEquals(7, saldo?.restantes)
+        assertEquals(LocalDate.of(2026, 12, 11), saldo?.limite)
     }
 
     @Test
-    fun feriado23DeJulioConservaElPlazoCompletoHastaEl13DeAgosto() {
+    fun feriado23DeJulioConservaElPlazoCompletoHastaEl10DeAgosto() {
         val saldo = CalendarioPlazos.saldoSegundaCalificacion("2026-07-23", LocalDate.of(2026, 7, 23))
-        assertEquals(10, saldo?.restantes)
-        assertEquals(LocalDate.of(2026, 8, 13), saldo?.limite)
+        assertEquals(7, saldo?.restantes)
+        assertEquals(LocalDate.of(2026, 8, 10), saldo?.limite)
     }
 
     @Test
-    fun noLaborable27DeJulioConservaElPlazoCompletoHastaEl14DeAgosto() {
+    fun noLaborable27DeJulioConservaElPlazoCompletoHastaEl11DeAgosto() {
         val saldo = CalendarioPlazos.saldoSegundaCalificacion("2026-07-27", LocalDate.of(2026, 7, 27))
-        assertEquals(10, saldo?.restantes)
-        assertEquals(LocalDate.of(2026, 8, 14), saldo?.limite)
+        assertEquals(7, saldo?.restantes)
+        assertEquals(LocalDate.of(2026, 8, 11), saldo?.limite)
     }
 
     @Test
     fun ultimoDiaDeSegundaCalificacionQuedaUnHabil() {
-        val saldo = CalendarioPlazos.saldoSegundaCalificacion("2026-11-28", LocalDate.of(2026, 12, 16))
+        val saldo = CalendarioPlazos.saldoSegundaCalificacion("2026-11-28", LocalDate.of(2026, 12, 11))
         assertEquals(1, saldo?.restantes)
-        assertEquals(LocalDate.of(2026, 12, 16), saldo?.limite)
+        assertEquals(LocalDate.of(2026, 12, 11), saldo?.limite)
     }
 
     @Test
     fun vencidoCuentaLosHabilesEnNegativo() {
-        val saldo = CalendarioPlazos.saldoSegundaCalificacion("2026-11-28", LocalDate.of(2026, 12, 17))
+        val saldo = CalendarioPlazos.saldoSegundaCalificacion("2026-11-28", LocalDate.of(2026, 12, 14))
         assertEquals(-2, saldo?.restantes)
     }
 
@@ -80,14 +80,14 @@ class CalendarioPlazosTest {
 
     @Test
     fun elRelojUsaAmericaLima() {
-        val antesDeMedianoche = Clock.fixed(Instant.parse("2026-12-17T04:30:00Z"), ZoneOffset.UTC)
-        val despues = Clock.fixed(Instant.parse("2026-12-17T05:30:00Z"), ZoneOffset.UTC)
+        val antesDeMedianoche = Clock.fixed(Instant.parse("2026-12-12T04:30:00Z"), ZoneOffset.UTC)
+        val despues = Clock.fixed(Instant.parse("2026-12-12T05:30:00Z"), ZoneOffset.UTC)
         val enLima = CalendarioPlazos.saldoSegundaCalificacion("2026-11-28", CalendarioPlazos.hoy(antesDeMedianoche))
         val yaVencido = CalendarioPlazos.saldoSegundaCalificacion("2026-11-28", CalendarioPlazos.hoy(despues))
-        assertEquals(LocalDate.of(2026, 12, 16), CalendarioPlazos.hoy(antesDeMedianoche))
+        assertEquals(LocalDate.of(2026, 12, 11), CalendarioPlazos.hoy(antesDeMedianoche))
         assertEquals(1, enLima?.restantes)
-        assertEquals(LocalDate.of(2026, 12, 17), CalendarioPlazos.hoy(despues))
-        assertEquals(-2, yaVencido?.restantes)
+        assertEquals(LocalDate.of(2026, 12, 12), CalendarioPlazos.hoy(despues))
+        assertEquals(-1, yaVencido?.restantes)
     }
 }
 
@@ -194,7 +194,7 @@ class ActuacionesTtaipTest {
     }
 
     @Test
-    fun recepcionDelSabadoMuestra10YPermiteCalificar() {
+    fun recepcionDelSabadoMuestra7YPermiteCalificar() {
         val apelacion = apelacion(EstadoApelacion.EN_CALIFICACION_2, requerimientoId = "7")
         val efecto = efectoRecepcionSegunda(
             apelacion,
@@ -202,7 +202,7 @@ class ActuacionesTtaipTest {
             consulta = recepcion(apelacion, "2026-11-28T18:40:00", "Texto recibido"),
             hoy = LocalDate.of(2026, 11, 28)
         )
-        assertEquals(10, efecto.diasRestantes)
+        assertEquals(7, efecto.diasRestantes)
         assertTrue(efecto.puedeCalificar)
         assertEquals("Texto recibido", efecto.textoSubsanacion)
     }
@@ -221,7 +221,7 @@ class ActuacionesTtaipTest {
             LocalDate.of(2026, 11, 28)
         )
         assertFalse(recibida.puedeCalificar)
-        assertEquals(10, recibida.diasRestantes)
+        assertEquals(7, recibida.diasRestantes)
 
         val ausente = efectoRecepcionSegunda(
             apelacion(EstadoApelacion.EN_CALIFICACION_2, requerimientoId = "7"),
