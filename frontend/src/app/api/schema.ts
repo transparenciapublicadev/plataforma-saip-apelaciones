@@ -8043,7 +8043,7 @@ export interface operations {
     clonar: {
         parameters: {
             query: {
-                tipoDocumento: "SOLICITUD_ORIGINAL" | "RESPUESTA_ENTIDAD" | "RECURSO_APELACION" | "RESOLUCION_TTAIP" | "CEDULA_NOTIFICACION" | "EXPEDIENTE_ADMINISTRATIVO" | "INFORME" | "DOCUMENTO_ADJUNTO" | "SUBSANACION" | "OTRO";
+                tipoDocumento: "SOLICITUD_ORIGINAL" | "RESPUESTA_ENTIDAD" | "RECURSO_APELACION" | "RESOLUCION_TTAIP" | "CEDULA_NOTIFICACION" | "EXPEDIENTE_ADMINISTRATIVO" | "INFORME" | "DOCUMENTO_ADJUNTO" | "SUBSANACION" | "COMPROBANTE_PAGO" | "OTRO";
                 solicitudId?: number;
                 respuestaId?: number;
                 apelacionId?: number;
@@ -8073,7 +8073,7 @@ export interface operations {
     upload: {
         parameters: {
             query: {
-                tipoDocumento: "SOLICITUD_ORIGINAL" | "RESPUESTA_ENTIDAD" | "RECURSO_APELACION" | "RESOLUCION_TTAIP" | "CEDULA_NOTIFICACION" | "EXPEDIENTE_ADMINISTRATIVO" | "INFORME" | "DOCUMENTO_ADJUNTO" | "SUBSANACION" | "OTRO";
+                tipoDocumento: "SOLICITUD_ORIGINAL" | "RESPUESTA_ENTIDAD" | "RECURSO_APELACION" | "RESOLUCION_TTAIP" | "CEDULA_NOTIFICACION" | "EXPEDIENTE_ADMINISTRATIVO" | "INFORME" | "DOCUMENTO_ADJUNTO" | "SUBSANACION" | "COMPROBANTE_PAGO" | "OTRO";
                 solicitudId?: number;
                 respuestaId?: number;
                 apelacionId?: number;

@@ -174,6 +174,7 @@ public class Documento {
         INFORME,
         DOCUMENTO_ADJUNTO,
         SUBSANACION,
+        COMPROBANTE_PAGO,
         OTRO
     }
 

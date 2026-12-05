@@ -1187,13 +1187,13 @@ export class FuncionarioSolicitudDetalleComponent implements OnInit, OnDestroy {
       return;
     }
     const relacion = respuestaId ? { respuestaId } : { solicitudId: sol.id };
-    const evidencias = [
-      this.archivoConPrefijo(this.archivoCargo()!, 'cargo-entrega'),
-      this.archivoConPrefijo(this.archivoComprobante()!, 'comprobante-pago'),
-      this.archivoConPrefijo(this.archivoIdentidad()!, 'dni-receptor')
+    const evidencias: { archivo: File; tipo: 'DOCUMENTO_ADJUNTO' | 'COMPROBANTE_PAGO' }[] = [
+      { archivo: this.archivoConPrefijo(this.archivoCargo()!, 'cargo-entrega'), tipo: 'DOCUMENTO_ADJUNTO' },
+      { archivo: this.archivoConPrefijo(this.archivoComprobante()!, 'comprobante-pago'), tipo: 'COMPROBANTE_PAGO' },
+      { archivo: this.archivoConPrefijo(this.archivoIdentidad()!, 'dni-receptor'), tipo: 'DOCUMENTO_ADJUNTO' }
     ];
-    this.consultas.add(forkJoin(evidencias.map(archivo =>
-      this.documentoService.upload(archivo, 'DOCUMENTO_ADJUNTO', relacion)
+    this.consultas.add(forkJoin(evidencias.map(item =>
+      this.documentoService.upload(item.archivo, item.tipo, relacion)
     )).pipe(switchMap(() => this.solicitudService.actualizarLiquidacion(sol.id, liquidacion.id, {
       estado: 'RECOGIDA',
       responsable: this.authService.obtenerSesion()?.nombre || 'Funcionario de entidad'

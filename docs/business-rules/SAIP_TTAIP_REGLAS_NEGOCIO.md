@@ -151,7 +151,7 @@ Cuando el ciudadano seleccione casilla electronica como medio de notificacion, e
 
 - Si la entrega es fisica, la entidad debe notificar el cupon o liquidacion de pago antes del vencimiento legal, operacionalmente hasta el dia 9.
 - El ciudadano tiene 30 dias calendario, contados desde el dia siguiente a la notificacion del cupon, para recoger las copias o acreditar el pago.
-- Mientras el cupon esta vigente, la situacion visible es informacion puesta a disposicion. No se crea un estado de pago: el pago se valida en el mismo acto del recojo.
+- Mientras el cupon esta vigente, la situacion visible es informacion puesta a disposicion. El funcionario de la entidad que atiende la solicitud acredita `PAGADA` al subir el comprobante de pago, con ese tipo de documento, en la entrega fisica. Actualizar la liquidacion a `PAGADA` se rechaza.
 - Si no recoge o no acredita el pago dentro de esos 30 dias calendario, se archiva el expediente.
 - La liquidacion aplica solo cuando la SAIP solicita entrega fisica, copia simple o copia certificada.
 - El sistema registra codigo de liquidacion, monto, moneda, concepto, fecha de emision, fecha de notificacion, fecha limite de recojo, medio de notificacion, responsable, observacion y trazabilidad.

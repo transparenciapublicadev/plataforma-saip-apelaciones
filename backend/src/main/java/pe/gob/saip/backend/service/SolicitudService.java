@@ -529,13 +529,8 @@ public class SolicitudService {
         LocalDateTime ahora = LocalDateTime.now();
 
         switch (nuevoEstado) {
-            case PAGADA -> {
-                liquidacion.setEstadoLiquidacion(LiquidacionCostoSolicitud.EstadoLiquidacion.PAGADA);
-                liquidacion.setFechaPago(request.fechaPago() != null ? request.fechaPago() : hoy);
-                liquidacion.setTrazabilidad(agregarTraza(
-                        liquidacion.getTrazabilidad(),
-                        "%s - Pago registrado por %s.".formatted(ahora, responsable)));
-            }
+            case PAGADA -> throw new IllegalArgumentException(
+                    "El estado PAGADA no se asigna por actualización: el funcionario de la entidad lo acredita al subir el comprobante de pago");
             case RECOGIDA -> {
                 liquidacion.setEstadoLiquidacion(LiquidacionCostoSolicitud.EstadoLiquidacion.RECOGIDA);
                 if (liquidacion.getFechaPago() == null && request.fechaPago() != null) {
@@ -557,7 +552,7 @@ public class SolicitudService {
                         liquidacion.getTrazabilidad(),
                         "%s - Liquidación cancelada por %s.".formatted(ahora, responsable)));
             }
-            default -> throw new IllegalArgumentException("Solo se permite actualizar liquidaciones a PAGADA, RECOGIDA o CANCELADA");
+            default -> throw new IllegalArgumentException("Solo se permite actualizar liquidaciones a RECOGIDA o CANCELADA");
         }
 
         if (!isBlank(request.observacion())) {

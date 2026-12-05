@@ -404,6 +404,63 @@ class TransicionesSaipPostgresIntegrationTest {
         assertThat(estado()).isEqualTo("RESPONDIDA");
         assertThat(jdbc.queryForObject("select fecha_pago from liquidaciones_costo_solicitud where id_liquidacion=?",LocalDate.class,id)).isNull();
     }
+    @Test void comprobanteDePagoAcreditaSoloAlFuncionarioDeOrigen() throws Exception {
+        mvc.perform(post(base() + "/encauzamientos").header("Authorization", "Bearer " + token)
+                .contentType("application/json")
+                .content(json.writeValueAsString(Map.of("entidadDestinoId", otraEntidadId, "alcance", "TOTAL",
+                        "motivoEncauzamiento", "Competencia de la entidad destinataria"))))
+            .andExpect(status().isCreated());
+        long derivada = jdbc.queryForObject("select id_solicitud_derivada from encauzamientos_solicitud", Long.class);
+        long origen = liquidar();
+        mvc.perform(patch(base() + "/liquidaciones/" + origen).header("Authorization", "Bearer " + token)
+                .contentType("application/json").content("{\"estado\":\"PAGADA\"}"))
+            .andExpect(status().isUnprocessableEntity());
+        assertThat(estadoLiquidacion(origen)).isEqualTo("NOTIFICADA");
+        jdbc.update("update solicitudes set formato_fisico=true where id_solicitud=?", derivada);
+        String destino = login("ajeno@example.invalid");
+        long destinoLiquidacion = json.readTree(mvc.perform(post("/api/solicitudes/" + derivada + "/liquidaciones")
+                .header("Authorization", "Bearer " + destino).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("monto", 8.50, "concepto", "Copias del destino",
+                        "fechaNotificacion", LocalDate.now().toString(), "medioNotificacion", "PLATAFORMA",
+                        "responsable", "Operador de destino"))))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("id").asLong();
+        MockMultipartFile porNombre = new MockMultipartFile("file", "comprobante-pago-acta.txt", "text/plain", "pago".getBytes());
+        mvc.perform(multipart("/api/documentos/upload").file(porNombre)
+                .param("tipoDocumento", "DOCUMENTO_ADJUNTO").param("solicitudId", String.valueOf(solicitudId))
+                .header("Authorization", "Bearer " + token)).andExpect(status().isCreated());
+        assertThat(estadoLiquidacion(origen)).isEqualTo("NOTIFICADA");
+        MockMultipartFile comprobante = new MockMultipartFile("file", "voucher.txt", "text/plain", "pago".getBytes());
+        for (String email : List.of("persona@example.invalid", "otra@example.invalid", "ajeno@example.invalid", "tercero@example.invalid")) {
+            mvc.perform(multipart("/api/documentos/upload").file(comprobante)
+                    .param("tipoDocumento", "COMPROBANTE_PAGO").param("solicitudId", String.valueOf(solicitudId))
+                    .header("Authorization", "Bearer " + login(email))).andExpect(status().isForbidden());
+        }
+        mvc.perform(multipart("/api/documentos/upload").file(comprobante)
+                .param("tipoDocumento", "COMPROBANTE_PAGO").param("solicitudId", String.valueOf(derivada))
+                .header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
+        assertThat(estadoLiquidacion(origen)).isEqualTo("NOTIFICADA");
+        assertThat(estadoLiquidacion(destinoLiquidacion)).isEqualTo("NOTIFICADA");
+        assertThat(jdbc.queryForObject("select count(*) from documentos where tipo_documento='COMPROBANTE_PAGO'", Long.class)).isZero();
+        mvc.perform(multipart("/api/documentos/upload").file(comprobante)
+                .param("tipoDocumento", "COMPROBANTE_PAGO").param("solicitudId", String.valueOf(solicitudId))
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.tipoDocumento").value("COMPROBANTE_PAGO"));
+        assertThat(estadoLiquidacion(origen)).isEqualTo("PAGADA");
+        assertThat(jdbc.queryForObject("select fecha_pago from liquidaciones_costo_solicitud where id_liquidacion=?", LocalDate.class, origen))
+                .isEqualTo(LocalDate.now());
+        assertThat(estadoLiquidacion(destinoLiquidacion)).isEqualTo("NOTIFICADA");
+        mvc.perform(multipart("/api/documentos/upload").file(comprobante)
+                .param("tipoDocumento", "COMPROBANTE_PAGO").param("solicitudId", String.valueOf(derivada))
+                .header("Authorization", "Bearer " + destino))
+            .andExpect(status().isCreated());
+        assertThat(estadoLiquidacion(destinoLiquidacion)).isEqualTo("PAGADA");
+        try (var paths = Files.walk(LOCAL)) {
+            for (Path archivo : paths.filter(Files::isRegularFile).toList()) Files.delete(archivo);
+        }
+    }
+    String estadoLiquidacion(long id) {
+        return jdbc.queryForObject("select estado_liquidacion from liquidaciones_costo_solicitud where id_liquidacion=?", String.class, id);
+    }
     @Test void archivoPorNoRecojoEsperaTreintaDiasCalendarioYNoCierraAntes() throws Exception {
         assertThat(jdbc.queryForObject("select plazo_recojo_informacion from configuracion_sistema where id=1", Integer.class)).isEqualTo(30);
         assertThat(jdbc.queryForObject("select plazo_ttaip_calificacion from configuracion_sistema where id=1", Integer.class)).isEqualTo(7);

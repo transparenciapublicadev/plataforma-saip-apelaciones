@@ -97,7 +97,9 @@ class DocumentoInternoTtaipTest {
                 encauzamientoRepository);
         service = new DocumentoService(
                 documentoRepository, solicitudRepository, respuestaRepository, apelacionRepository,
-                expedienteRepository, resolucionRepository, cedulaRepository, autorizacion,
+                expedienteRepository, resolucionRepository, cedulaRepository,
+                org.mockito.Mockito.mock(pe.gob.saip.backend.repository.LiquidacionCostoSolicitudRepository.class),
+                autorizacion,
                 List.of(storageProvider), properties);
 
         Entidad entidad = new Entidad();

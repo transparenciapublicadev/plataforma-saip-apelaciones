@@ -54,7 +54,9 @@ class DocumentoRollbackTest {
     void setUp() {
         when(storage.type()).thenReturn(StorageProviderType.LOCAL);
         service = new DocumentoService(documentos, solicitudes, respuestas, apelaciones,
-                expedientes, resoluciones, cedulas, autorizacion, List.of(storage), new StorageProperties());
+                expedientes, resoluciones, cedulas,
+                org.mockito.Mockito.mock(pe.gob.saip.backend.repository.LiquidacionCostoSolicitudRepository.class),
+                autorizacion, List.of(storage), new StorageProperties());
         Solicitud solicitud = new Solicitud();
         solicitud.setIdSolicitud(10L);
         when(solicitudes.findById(10L)).thenReturn(Optional.of(solicitud));

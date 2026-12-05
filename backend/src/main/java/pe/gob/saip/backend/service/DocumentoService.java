@@ -2,6 +2,8 @@ package pe.gob.saip.backend.service;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -12,6 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +34,7 @@ import pe.gob.saip.backend.model.entity.CedulaNotificacion;
 import pe.gob.saip.backend.model.entity.CronogramaEntregaParcialSolicitud;
 import pe.gob.saip.backend.model.entity.Documento;
 import pe.gob.saip.backend.model.entity.ExpedienteTtaip;
+import pe.gob.saip.backend.model.entity.LiquidacionCostoSolicitud;
 import pe.gob.saip.backend.model.entity.PresentacionAdmisionTtaip;
 import pe.gob.saip.backend.model.entity.Respuesta;
 import pe.gob.saip.backend.model.entity.Resolucion;
@@ -39,6 +43,7 @@ import pe.gob.saip.backend.repository.ApelacionRepository;
 import pe.gob.saip.backend.repository.CedulaNotificacionRepository;
 import pe.gob.saip.backend.repository.DocumentoRepository;
 import pe.gob.saip.backend.repository.ExpedienteTtaipRepository;
+import pe.gob.saip.backend.repository.LiquidacionCostoSolicitudRepository;
 import pe.gob.saip.backend.repository.RespuestaRepository;
 import pe.gob.saip.backend.repository.ResolucionRepository;
 import pe.gob.saip.backend.repository.SolicitudRepository;
@@ -62,6 +67,7 @@ public class DocumentoService {
     private final ExpedienteTtaipRepository expedienteRepository;
     private final ResolucionRepository resolucionRepository;
     private final CedulaNotificacionRepository cedulaRepository;
+    private final LiquidacionCostoSolicitudRepository liquidacionRepository;
     private final AutorizacionRecursosService autorizacion;
     private final Map<StorageProviderType, StorageProvider> providers;
     private final StorageProviderType activeProvider;
@@ -74,6 +80,7 @@ public class DocumentoService {
             ExpedienteTtaipRepository expedienteRepository,
             ResolucionRepository resolucionRepository,
             CedulaNotificacionRepository cedulaRepository,
+            LiquidacionCostoSolicitudRepository liquidacionRepository,
             AutorizacionRecursosService autorizacion,
             List<StorageProvider> providers,
             StorageProperties storageProperties) {
@@ -84,6 +91,7 @@ public class DocumentoService {
         this.expedienteRepository = expedienteRepository;
         this.resolucionRepository = resolucionRepository;
         this.cedulaRepository = cedulaRepository;
+        this.liquidacionRepository = liquidacionRepository;
         this.autorizacion = autorizacion;
         this.providers = new EnumMap<>(StorageProviderType.class);
         providers.forEach(provider -> this.providers.put(provider.type(), provider));
@@ -104,7 +112,9 @@ public class DocumentoService {
         documento.setEstado(Documento.EstadoDocumento.ACTIVO);
         documento.setCreadoPor(autorizacion.obtenerUsuarioActual());
         asociarRecurso(documento, request);
-        return DocumentoMetadataDTO.from(guardarArchivo(file, documento));
+        Documento guardado = guardarArchivo(file, documento);
+        acreditarPagoSiComprobante(guardado);
+        return DocumentoMetadataDTO.from(guardado);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -437,6 +447,40 @@ public class DocumentoService {
         // El conteo separado ve las referencias creadas por la transacción que liberó el bloqueo.
         documentoRepository.findFirstByStorageProviderAndStorageKeyOrderByIdDocumentoAsc(provider, key);
         return documentoRepository.idsPorObjetoYEstado(provider, key, Documento.EstadoDocumento.ACTIVO);
+    }
+
+    private void acreditarPagoSiComprobante(Documento documento) {
+        if (documento.getTipoDocumento() != Documento.TipoDocumento.COMPROBANTE_PAGO) {
+            return;
+        }
+        Solicitud solicitud = documento.getSolicitud();
+        if (solicitud == null && documento.getRespuesta() != null) {
+            solicitud = documento.getRespuesta().getSolicitud();
+        }
+        if (solicitud == null || solicitud.getId() == null
+                || solicitud.getEntidad() == null || solicitud.getEntidad().getId() == null) {
+            throw new IllegalArgumentException("El comprobante de pago se registra con la solicitud de entrega física");
+        }
+        if (!autorizacion.esFuncionario()) {
+            throw new AccessDeniedException("Solo el funcionario de la entidad que atiende la solicitud puede acreditar el pago");
+        }
+        autorizacion.verificarEntidadInstitucional(solicitud.getEntidad().getId());
+        var encontrada = liquidacionRepository.findFirstBySolicitud_IdSolicitudAndEstadoLiquidacionInOrderByFechaEmisionDesc(
+                solicitud.getId(),
+                List.of(LiquidacionCostoSolicitud.EstadoLiquidacion.EMITIDA,
+                        LiquidacionCostoSolicitud.EstadoLiquidacion.NOTIFICADA));
+        if (encontrada == null || encontrada.isEmpty()) {
+            throw new ConflictoEstadoException("No hay un cupón pendiente para acreditar este comprobante");
+        }
+        LiquidacionCostoSolicitud liquidacion = encontrada.get();
+        LocalDateTime ahora = LocalDateTime.now();
+        liquidacion.setEstadoLiquidacion(LiquidacionCostoSolicitud.EstadoLiquidacion.PAGADA);
+        liquidacion.setFechaPago(LocalDate.now());
+        String nombre = documento.getNombreOriginal() == null ? "comprobante" : documento.getNombreOriginal();
+        String linea = "%s - Pago acreditado al subir el comprobante %s.".formatted(ahora, nombre);
+        String traza = liquidacion.getTrazabilidad();
+        liquidacion.setTrazabilidad(traza == null || traza.isBlank() ? linea : traza + "\n" + linea);
+        liquidacionRepository.save(liquidacion);
     }
 
     private void validarCarga(MultipartFile file, DocumentoUploadRequest request) {

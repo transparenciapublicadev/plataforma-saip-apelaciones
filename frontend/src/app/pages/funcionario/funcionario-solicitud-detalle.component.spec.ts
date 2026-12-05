@@ -150,6 +150,7 @@ describe('FuncionarioSolicitudDetalleComponent', () => {
     comp.confirmarRecojoFisico(mockLiq as any);
 
     expect(mockDocumentoService.upload).toHaveBeenCalledTimes(3);
+    expect(mockDocumentoService.upload).toHaveBeenCalledWith(expect.any(File), 'COMPROBANTE_PAGO', { solicitudId: 12 });
     expect(mockDocumentoService.upload).toHaveBeenCalledWith(expect.any(File), 'DOCUMENTO_ADJUNTO', { solicitudId: 12 });
     expect(mockSolicitudService.actualizarLiquidacion).toHaveBeenCalledWith(12, 55, expect.objectContaining({
       estado: 'RECOGIDA'
@@ -182,8 +183,10 @@ describe('FuncionarioSolicitudDetalleComponent', () => {
     comp.archivoIdentidad.set(new File(['dni'], 'dni.pdf', { type: 'application/pdf' }));
     comp.confirmarRecojoFisico(mockLiq as any);
 
+    expect(mockDocumentoService.upload).toHaveBeenCalledWith(expect.any(File), 'COMPROBANTE_PAGO', { respuestaId: 9 });
     expect(mockDocumentoService.upload).toHaveBeenCalledWith(expect.any(File), 'DOCUMENTO_ADJUNTO', { respuestaId: 9 });
     expect(mockDocumentoService.upload).not.toHaveBeenCalledWith(expect.any(File), 'DOCUMENTO_ADJUNTO', { solicitudId: 12 });
+    expect(mockDocumentoService.upload).not.toHaveBeenCalledWith(expect.any(File), 'COMPROBANTE_PAGO', { solicitudId: 12 });
     expect(mockSolicitudService.actualizarLiquidacion).toHaveBeenCalledWith(12, 55, expect.objectContaining({
       estado: 'RECOGIDA'
     }));

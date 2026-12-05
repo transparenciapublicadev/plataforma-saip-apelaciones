@@ -88,6 +88,7 @@ class DocumentoServiceTest {
                 expedienteRepository,
                 resolucionRepository,
                 cedulaRepository,
+                org.mockito.Mockito.mock(pe.gob.saip.backend.repository.LiquidacionCostoSolicitudRepository.class),
                 autorizacion,
                 List.of(storageProvider),
                 properties);
