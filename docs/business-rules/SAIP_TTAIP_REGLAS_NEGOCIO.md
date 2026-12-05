@@ -27,7 +27,7 @@ Las siguientes reglas ya estan implementadas y validadas en el flujo actual:
 - El TTAIP puede cerrar una apelacion con `ESTESE_A_LO_RESUELTO` o `NULIDAD_DEL_ACTO`, generando resolucion final, cedulas/notificaciones para ciudadano y entidad publica e historial del expediente.
 - SAIP soporta ampliacion de plazo comunicada hasta el dia habil 2 de atencion, con informe formal y cronograma de entregas parciales progresivas cuando corresponde.
 - SAIP soporta encauzamiento dentro de 4 dias habiles, con entidad origen, entidad destino, alcance total/parcial, motivo, responsable y trazabilidad.
-- SAIP soporta liquidacion/cupon de pago para entrega fisica o reproduccion fisica, con notificacion hasta el dia 9, plazo de recojo de 30 dias habiles y archivo por no recojo.
+- SAIP soporta liquidacion/cupon de pago para entrega fisica o reproduccion fisica, con notificacion hasta el dia 9, plazo de recojo de 30 días calendario y archivo por no recojo.
 - TTAIP soporta descargos de entidad despues de admision valida, con plazo de 7 dias habiles, suspension de plazo de resolucion y trazabilidad en el expediente.
 - TTAIP soporta suspensiones adicionales por informe oral e informacion complementaria, cada una por 3 dias habiles, con solicitante, motivo, responsable, estado, trazabilidad y recalculo de fecha limite de resolucion.
 - El motor comun registra intentos SAIP/TTAIP, constancia, acuse, evidencia, error sanitizado y trazabilidad. Incluye proveedor `MOCK` para local/Newman y proveedor SMTP real configurable; `CASILLA_ELECTRONICA` conserva un adapter preparado, pendiente del contrato API oficial.

@@ -32,7 +32,7 @@ public class ConfiguracionSistema {
     private Integer plazoSubsanacion = 2;
 
     @Column(name = "plazo_recojo_informacion", nullable = false)
-    private Integer plazoRecojoInformacion = 5;
+    private Integer plazoRecojoInformacion = 30;
 
     @Column(name = "plazo_apelacion_interposicion", nullable = false)
     private Integer plazoApelacionInterposicion = 15;
@@ -41,7 +41,7 @@ public class ConfiguracionSistema {
     private Integer plazoTtaipResolucion = 10;
 
     @Column(name = "plazo_ttaip_calificacion", nullable = false)
-    private Integer plazoTtaipCalificacion = 3;
+    private Integer plazoTtaipCalificacion = 7;
 
     @Column(name = "plazo_ttaip_subsanacion", nullable = false)
     private Integer plazoTtaipSubsanacion = 2;

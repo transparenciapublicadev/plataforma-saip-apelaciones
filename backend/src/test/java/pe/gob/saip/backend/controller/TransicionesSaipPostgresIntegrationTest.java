@@ -404,6 +404,22 @@ class TransicionesSaipPostgresIntegrationTest {
         assertThat(estado()).isEqualTo("RESPONDIDA");
         assertThat(jdbc.queryForObject("select fecha_pago from liquidaciones_costo_solicitud where id_liquidacion=?",LocalDate.class,id)).isNull();
     }
+    @Test void archivoPorNoRecojoEsperaTreintaDiasCalendarioYNoCierraAntes() throws Exception {
+        assertThat(jdbc.queryForObject("select plazo_recojo_informacion from configuracion_sistema where id=1", Integer.class)).isEqualTo(30);
+        assertThat(jdbc.queryForObject("select plazo_ttaip_calificacion from configuracion_sistema where id=1", Integer.class)).isEqualTo(7);
+        long id = liquidar();
+        LocalDate hoy = LocalDate.now();
+        assertThat(jdbc.queryForObject("select fecha_limite_recojo from liquidaciones_costo_solicitud where id_liquidacion=?", LocalDate.class, id))
+                .isEqualTo(hoy.plusDays(30));
+        assertThat(servicio.procesarLiquidacionesVencidas()).isEmpty();
+        jdbc.update("update liquidaciones_costo_solicitud set fecha_limite_recojo=? where id_liquidacion=?", hoy, id);
+        assertThat(servicio.procesarLiquidacionesVencidas()).isEmpty();
+        assertThat(jdbc.queryForObject("select estado_liquidacion from liquidaciones_costo_solicitud where id_liquidacion=?", String.class, id)).isEqualTo("NOTIFICADA");
+        jdbc.update("update liquidaciones_costo_solicitud set fecha_limite_recojo=? where id_liquidacion=?", hoy.minusDays(1), id);
+        assertThat(servicio.procesarLiquidacionesVencidas()).hasSize(1);
+        assertThat(jdbc.queryForObject("select estado_liquidacion from liquidaciones_costo_solicitud where id_liquidacion=?", String.class, id)).isEqualTo("ARCHIVADA");
+        assertThat(estado()).isEqualTo("CONCLUIDA");
+    }
     @Test void archivoPorNoRecojoCierraLaRespondidaYConservaExpedienteYConstancia() throws Exception {
         String ajeno=login("ajeno@example.invalid");
         String tercero=login("tercero@example.invalid");
