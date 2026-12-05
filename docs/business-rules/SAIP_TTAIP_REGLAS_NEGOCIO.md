@@ -109,7 +109,7 @@ Cuando el ciudadano seleccione casilla electronica como medio de notificacion, e
 ### Plazos SAIP
 
 - La entidad tiene 2 dias habiles despues de recibir la SAIP para evaluar requisitos minimos y observar si corresponde.
-- Si la SAIP no es observada, se considera aceptada y pasa a tramite.
+- Si la entidad no observa dentro de 2 días hábiles, el trámite continúa con normalidad; el plazo corre desde el día 1 en que ingresó la SAIP.
 - El plazo ordinario de atencion es de 10 dias habiles.
 - El conteo inicia el dia habil siguiente a la recepcion.
 - Si la SAIP ingresa fuera de horario laboral, se considera recibida el siguiente dia habil y el plazo inicia al dia habil posterior.

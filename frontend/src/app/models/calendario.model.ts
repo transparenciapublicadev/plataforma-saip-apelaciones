@@ -93,7 +93,7 @@ export const PLAZOS_META: PlazoMeta[] = [
     porDefecto: 2,
     min: 1,
     max: 10,
-    descripcion: 'La entidad observa la SAIP desde el día siguiente de recibida. Si no la observa, opera la admisión automática a trámite.',
+    descripcion: 'La entidad observa la SAIP desde el día siguiente de recibida. Si la entidad no observa dentro de 2 días hábiles, el trámite continúa con normalidad; el plazo corre desde el día 1 en que ingresó la SAIP.',
     referencia: 'Mapa Integral pág. 2 · D.S. N.° 007-2024-JUS',
     aplicaEn: 'Admisión automática y bandeja de la entidad'
   },
