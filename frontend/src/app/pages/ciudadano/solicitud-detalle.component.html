@@ -121,6 +121,9 @@
                 Si no está conforme con la <span class="font-semibold">respuesta de la entidad</span>, puede <span class="font-semibold">apelar ante el TTAIP</span>.
               }
             </p>
+            @if (apelacionExtemporanea()) {
+              <p class="text-sm text-foreground/85 leading-relaxed mt-2">{{ avisoApelacionExtemporanea }}</p>
+            }
           </div>
           <a [routerLink]="['/ciudadano/apelacion/nueva', sol.expediente]" class="btn-brand !py-2 !px-4 !text-[13px] flex-shrink-0">
             {{ denegatoriaEncauzada() ? 'Apelar la denegatoria' : 'Apelar' }}
@@ -789,6 +792,9 @@
                     <p class="text-sm text-muted-foreground mt-2 mb-5 max-w-md mx-auto">
                       Explique qué decisión, entrega o ampliación cuestiona. El Tribunal de Transparencia y Acceso a la Información Pública evaluará su recurso.
                     </p>
+                    @if (apelacionExtemporanea()) {
+                      <p class="text-sm text-foreground/85 mt-2 mb-5 max-w-md mx-auto">{{ avisoApelacionExtemporanea }}</p>
+                    }
                     <a [routerLink]="['/ciudadano/apelacion/nueva', sol.expediente]" class="btn-brand !px-6 !py-3 inline-flex items-center gap-2">
                       <svg aria-hidden="true" lucideScale class="w-4 h-4"></svg> Interponer apelación
                     </a>

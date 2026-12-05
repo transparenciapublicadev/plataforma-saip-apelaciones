@@ -487,6 +487,9 @@
                     <svg lucideScale class="w-4 h-4"></svg>
                     <span>Presentar apelación</span>
                   </button>
+                  @if (apelacionExtemporanea(principal)) {
+                    <p class="w-full text-sm text-foreground/85">Si presenta, el Tribunal la declarará improcedente por extemporánea.</p>
+                  }
                 }
               </div>
             </div>

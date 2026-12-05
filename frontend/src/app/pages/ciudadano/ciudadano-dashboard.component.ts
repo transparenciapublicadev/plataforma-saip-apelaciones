@@ -5,7 +5,7 @@ import { DatePipe } from '@angular/common';
 import { PanelQueryService } from '../../services/panel-query.service';
 import { SolicitudService } from '../../services/solicitud.service';
 import { PanelSolicitud as Solicitud, PanelPage, PanelSummary, validPanelPage } from '../../models/panel-query.model';
-import { Solicitud as ExpedienteDetalle, AmpliacionPlazoSolicitud, ampliacionPermiteApelar, diasApelacionCronograma, diasHabilesParaApelar, entregaApelable } from '../../models/solicitud.model';
+import { Solicitud as ExpedienteDetalle, AmpliacionPlazoSolicitud, AVISO_APELACION_EXTEMPORANEA, ampliacionPermiteApelar, diasApelacionCronograma, diasHabilesParaApelar, entregaApelable, esApelacionExpresaExtemporanea } from '../../models/solicitud.model';
 import { Subscription } from 'rxjs';
 import { GuidedTourService } from '../../core/guided-tour/guided-tour.service';
 import { TourStep } from '../../core/guided-tour/guided-tour.model';
@@ -700,13 +700,17 @@ export class CiudadanoDashboardComponent implements OnInit, OnDestroy {
     }, 50);
   }
 
+  apelacionExtemporanea(solicitud: Solicitud | null): boolean {
+    return esApelacionExpresaExtemporanea(solicitud as ExpedienteDetalle | null);
+  }
+
   puedePresentarApelacion(solicitud: Solicitud | null): boolean {
     if (!solicitud) return false;
     if (this.tieneApelacionActiva(solicitud) || this.esApelacionResuelta(solicitud) || !!solicitud.apelacion?.expediente || !!solicitud.apelacion?.id) {
       return false;
     }
     const estado = (solicitud.estado || '').toUpperCase();
-    return estado === 'DENEGADA' || estado === 'VENCIDA' || this.esSilencioAdministrativo(solicitud)
+    return estado === 'RESPONDIDA' || estado === 'DENEGADA' || estado === 'VENCIDA' || this.esSilencioAdministrativo(solicitud)
       || ampliacionPermiteApelar(this.ampliacionDe(solicitud));
   }
 
@@ -1228,12 +1232,15 @@ export class CiudadanoDashboardComponent implements OnInit, OnDestroy {
     if (estado === 'DENEGADA' || estado === 'VENCIDA' || this.esSilencioAdministrativo(solicitud)) {
       const esSilencio = estado === 'VENCIDA' || this.esSilencioAdministrativo(solicitud);
       const apelacion = this.indicadorApelacion(solicitud);
+      const extemporanea = !esSilencio && esApelacionExpresaExtemporanea(solicitud as ExpedienteDetalle);
       return {
-        eyebrow: esSilencio ? 'Silencio administrativo · puede apelar' : 'Consulta de apelación',
+        eyebrow: esSilencio ? 'Silencio administrativo · puede apelar' : extemporanea ? 'Denegatoria · apelación extemporánea' : 'Consulta de apelación',
         titulo: 'Revise las opciones de apelación',
         detalle: esSilencio
           ? 'La entidad no respondió dentro del plazo legal. Puede presentar apelación por silencio administrativo negativo.'
-          : 'La entidad denegó su solicitud. Puede presentar apelación dentro de 15 días hábiles desde el día siguiente a la respuesta registrada.',
+          : extemporanea
+            ? AVISO_APELACION_EXTEMPORANEA
+            : 'La entidad denegó su solicitud. Puede presentar apelación dentro de 15 días hábiles desde el día siguiente a la respuesta registrada.',
         metricValue: String(apelacion.value),
         metricUnit: apelacion.unit,
         ctaLabel: 'Apelar al Tribunal',
@@ -1249,6 +1256,28 @@ export class CiudadanoDashboardComponent implements OnInit, OnDestroy {
     }
 
     if (estado === 'RESPONDIDA') {
+      if (this.puedePresentarApelacion(solicitud)) {
+        const apelacion = this.indicadorApelacion(solicitud);
+        const extemporanea = esApelacionExpresaExtemporanea(solicitud as ExpedienteDetalle);
+        return {
+          eyebrow: extemporanea ? 'Respuesta · apelación extemporánea' : 'Respuesta disponible · puede apelar',
+          titulo: 'La entidad registró una respuesta',
+          detalle: extemporanea
+            ? AVISO_APELACION_EXTEMPORANEA
+            : 'Si no está conforme con la respuesta, puede apelar ante el Tribunal dentro de 15 días hábiles desde el día siguiente a la respuesta registrada.',
+          metricValue: String(apelacion.value),
+          metricUnit: apelacion.unit,
+          ctaLabel: 'Apelar al Tribunal',
+          route: ['/ciudadano/nueva-apelacion'],
+          queryParams: { solicitudId: solicitud.id },
+          icon: 'scale',
+          toneColor: 'var(--gold-dark)',
+          toneBg: 'linear-gradient(135deg, rgba(176,136,66,0.12), var(--card) 70%)',
+          toneSoft: 'rgba(176,136,66,0.30)',
+          expediente,
+          entidad,
+        };
+      }
       return {
         eyebrow: 'Respuesta disponible',
         titulo: 'La entidad registró una respuesta',

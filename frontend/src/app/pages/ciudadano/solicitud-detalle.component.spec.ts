@@ -16,6 +16,12 @@ function habilAnterior(iso: string): string {
   return dia;
 }
 
+function restarHabiles(iso: string, dias: number): string {
+  let dia = iso;
+  for (let restantes = dias; restantes > 0; restantes--) dia = habilAnterior(dia);
+  return dia;
+}
+
 const expediente = 'SAIP-2026-00023';
 const solicitud = {
   id: 23, expediente, estado: 'EN_REVISION', ciudadanoNombre: 'Persona sintética',
@@ -820,6 +826,39 @@ describe('SolicitudDetalleComponent — HTTP autorizado sin sustitutos', () => {
     const req = http.expectOne(`${base}/documentos/210/download`);
     expect(req.request.headers.get('Authorization')).toBe('Bearer sesion-a');
     req.flush(new Blob(['pdf'], { type: 'application/pdf' }));
+  });
+
+  it('en el detalle avisa la apelación expresa solo cuando pasaron 15 días hábiles', () => {
+    const aviso = 'Si presenta, el Tribunal la declarará improcedente por extemporánea.';
+    const f = pagina();
+    const hoy = hoyLima();
+    responder(f, { ...solicitud, estado: 'RESPONDIDA', respuesta: {
+      id: 91, tipoRespuesta: 'ENTREGA_TOTAL', fechaRespuesta: restarHabiles(hoy, 15), contenido: 'Información solicitada'
+    } });
+    const c = f.componentInstance;
+    expect(c.puedeApelar()).toBe(true);
+    expect(c.apelacionExtemporanea()).toBe(false);
+    expect(f.nativeElement.textContent).not.toContain(aviso);
+    expect(f.nativeElement.textContent).not.toContain('Deseo continuar');
+    expect(f.nativeElement.querySelector('#apelacion-extemporanea')).toBeNull();
+    c.activeTab.set('apelacion');
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('#panel-apelacion')?.textContent).not.toContain(aviso);
+    expect(f.nativeElement.textContent).toContain('Interponer apelación');
+
+    c.solicitud.update(sol => sol && ({ ...sol, respuesta: { ...sol.respuesta!, fechaRespuesta: restarHabiles(hoy, 16) } }));
+    c.activeTab.set('solicitud');
+    f.detectChanges();
+    expect(c.apelacionExtemporanea()).toBe(true);
+    expect(f.nativeElement.textContent).toContain(aviso);
+    expect(f.nativeElement.textContent).toContain('Apelar');
+    expect(f.nativeElement.querySelector('#apelacion-extemporanea')).toBeNull();
+    c.activeTab.set('apelacion');
+    f.detectChanges();
+    const panel = f.nativeElement.querySelector('#panel-apelacion');
+    expect(panel?.textContent).toContain(aviso);
+    expect(panel?.textContent).toContain('Interponer apelación');
+    expect(panel?.textContent).not.toContain('Deseo continuar');
   });
 
   it('abre la apelación del cronograma el día hábil siguiente al plazo ordinario, por 15 días hábiles', () => {

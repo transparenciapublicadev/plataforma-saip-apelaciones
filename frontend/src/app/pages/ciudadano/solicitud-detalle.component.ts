@@ -13,7 +13,7 @@ import { ApelacionService } from '../../services/apelacion.service';
 import { AuthService } from '../../services/auth.service';
 import { DocumentoService } from '../../services/documento.service';
 import { aISO, hoyLima } from '../../models/calendario.model';
-import { ampliacionPermiteApelar, AmpliacionPlazoSolicitud, DECISIONES_ENTREGA, diasApelacionCronograma, entregaApelable, EncauzamientoSolicitud, LiquidacionCostoSolicitud, ObservacionSolicitud, Solicitud, tienePlazoAmpliadoVigente } from '../../models/solicitud.model';
+import { ampliacionPermiteApelar, AmpliacionPlazoSolicitud, AVISO_APELACION_EXTEMPORANEA, DECISIONES_ENTREGA, diasApelacionCronograma, entregaApelable, EncauzamientoSolicitud, esApelacionExpresaExtemporanea, LiquidacionCostoSolicitud, ObservacionSolicitud, Solicitud, tienePlazoAmpliadoVigente } from '../../models/solicitud.model';
 import { isSilencioAdministrativo } from '../../utils/silencio-administrativo.util';
 import { DocumentoRelation, DocumentoListItem, DOCUMENTO_RELATION_KEYS, getDocumentoRelationEntry } from '../../models/documento.model';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
@@ -757,6 +757,12 @@ export class SolicitudDetalleComponent implements OnInit, OnDestroy {
       || estado === 'EN_REVISION'
       || estado === 'EN_PROCESO'
       || this.enPrecisionSaip(estado);
+  }
+
+  readonly avisoApelacionExtemporanea = AVISO_APELACION_EXTEMPORANEA;
+
+  apelacionExtemporanea(): boolean {
+    return esApelacionExpresaExtemporanea(this.solicitud());
   }
 
   puedeApelar(): boolean {

@@ -13,7 +13,7 @@ import { DocumentoService } from '../../services/documento.service';
 import { Apelacion, ApelacionCreate, ApelacionCreateAnteEntidad, ApelacionCreateExterna, CanalPresentacionApelacion, TipoDenegatoriaApelacion, TipoOrigenApelacion } from '../../models/apelacion.model';
 import { Entidad } from '../../models/entidad.model';
 import { aISO, hoyLima } from '../../models/calendario.model';
-import { ampliacionParaApelar, ampliacionPermiteApelar, Solicitud, tienePlazoAmpliadoVigente } from '../../models/solicitud.model';
+import { ampliacionParaApelar, ampliacionPermiteApelar, AVISO_APELACION_EXTEMPORANEA, esApelacionExpresaExtemporanea, Solicitud, tienePlazoAmpliadoVigente } from '../../models/solicitud.model';
 import { DocumentoMetadata, DOCUMENTO_ACCEPT, DOCUMENTO_RELATION_KEYS, TipoDocumento, validarDocumento } from '../../models/documento.model';
 import { EstadoConsulta, falloConsulta } from '../../utils/consulta-remota.util';
 import { YaikuCargandoComponent } from '../../shared/yaiku-cargando.component';
@@ -106,6 +106,8 @@ export class NuevaApelacionComponent implements OnInit, OnDestroy {
   readonly archivosCargados = computed(() => this.documentos().reduce(
     (total, { n }) => total + this.archivos()[n].length + this.documentosPara(n).length, 0));
   fundamentos = '';
+  aceptaPresentacionExtemporanea = false;
+  readonly avisoApelacionExtemporanea = AVISO_APELACION_EXTEMPORANEA;
   entidadExternaId: number | null = null;
   entidadExternaNombre = '';
   entidadExternaRuc = '';
@@ -159,7 +161,7 @@ export class NuevaApelacionComponent implements OnInit, OnDestroy {
     this.generacion++; this.consultas.unsubscribe(); this.catalogo.unsubscribe(); this.operaciones.unsubscribe(); this.descargas.unsubscribe();
     this.consultas = new Subscription(); this.operaciones = new Subscription(); this.descargas = new Subscription();
     this.solicitud.set(null); this.solicitudesApelables.set([]); this.entidades.set([]);
-    this.archivos.set({ 1: [], 2: [], 3: [] }); this.excluidos.set(new Set()); this.fundamentos = ''; this.searchTerm.set('');
+    this.archivos.set({ 1: [], 2: [], 3: [] }); this.excluidos.set(new Set()); this.fundamentos = ''; this.aceptaPresentacionExtemporanea = false; this.searchTerm.set('');
     this.tipoOrigen.set('SAIP_INTERNA'); this.canalPresentacion.set('DIRECTA_TTAIP'); this.modoEntidad.set('catalogo');
     this.tipoDenegatoriaExterna.set('EXPRESA'); this.entidadExternaId = null;
     this.entidadExternaNombre = ''; this.entidadExternaRuc = ''; this.entidadExternaEmail = ''; this.numeroSolicitudExterna = '';
@@ -224,6 +226,9 @@ export class NuevaApelacionComponent implements OnInit, OnDestroy {
     if (tipo) return true;
     const estado = (s.estado || '').toUpperCase();
     return estado === 'RESPONDIDA' || estado === 'DENEGADA' || estado === 'VENCIDA';
+  }
+  apelacionExtemporanea(): boolean {
+    return !this.esApelacionExterna() && esApelacionExpresaExtemporanea(this.solicitud());
   }
   avisoPlazoAmpliacion(s: Solicitud): string | null {
     if (this.esApelableEnSelector(s)) return null;
@@ -426,6 +431,7 @@ export class NuevaApelacionComponent implements OnInit, OnDestroy {
       const s = this.solicitud();
       if (!s || !this.solicitudCompatible(s) || s.apelacion !== null || s.respuesta === undefined || s.respuesta && !this.idValido(s.respuesta.id)) e['solicitud'] = 'La solicitud está incompleta o ya registra una apelación. Actualice su consulta.';
       if (s && !this.esApelableEnSelector(s)) e['plazo'] = this.avisoPlazoAmpliacion(s) ?? 'Esta solicitud no está en plazo de apelación.';
+      if (this.apelacionExtemporanea() && !this.aceptaPresentacionExtemporanea) e['extemporanea'] = 'Confirme que desea continuar. ' + AVISO_APELACION_EXTEMPORANEA;
       if (!this.archivos()[1].length && !this.documentosPara(1).some(d => d.tipoDocumento === 'SOLICITUD_ORIGINAL')) e['documentos'] = 'Seleccione una copia real de la SAIP original o un antecedente registrado.';
       if (this.requiereRespuesta() && !this.archivos()[2].length && !this.documentosPara(2).length) e['respuesta'] = 'Incluya al menos un documento de la respuesta de la entidad.';
       if (this.esPresentacionAnteEntidad() && (!this.fechaPresentacionAnteEntidad || !this.referenciaCargoPresentacionEntidad.trim()

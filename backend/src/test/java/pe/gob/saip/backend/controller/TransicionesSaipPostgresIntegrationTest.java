@@ -621,6 +621,71 @@ class TransicionesSaipPostgresIntegrationTest {
                 .contentType("application/json").content(respuestaDestino)).andExpect(status().isCreated());
     }
 
+    @Test void recepcionadaComunYExpedienteNuevoDelDestinoRechazanLaApelacion() throws Exception {
+        String destino=login("ajeno@example.invalid");
+        String tercero=login("tercero@example.invalid");
+        String titular=login("persona@example.invalid");
+        String otro=login("otra@example.invalid");
+        String cuerpo=json.writeValueAsString(Map.of("solicitudId",solicitudId,"ciudadanoId",ciudadanoId,
+                "fundamentos","La recepción común no abre el recurso"));
+        mvc.perform(post("/api/apelaciones").header("Authorization","Bearer "+titular)
+                .contentType("application/json").content(cuerpo)).andExpect(status().isUnprocessableEntity());
+        for (String ajeno : List.of(otro, token, destino, tercero)) {
+            mvc.perform(post("/api/apelaciones").header("Authorization","Bearer "+ajeno)
+                    .contentType("application/json").content(cuerpo)).andExpect(status().isForbidden());
+        }
+        jdbc.update("update solicitudes set estado='CONCLUIDA' where id_solicitud=?",solicitudId);
+        mvc.perform(post("/api/apelaciones").header("Authorization","Bearer "+titular)
+                .contentType("application/json").content(cuerpo)).andExpect(status().isUnprocessableEntity());
+        jdbc.update("update solicitudes set estado='RECEPCIONADA' where id_solicitud=?",solicitudId);
+        mvc.perform(post(base()+"/encauzamientos").header("Authorization","Bearer "+token)
+                .contentType("application/json").content(json.writeValueAsString(Map.of("entidadDestinoId",otraEntidadId,
+                        "alcance","TOTAL","motivoEncauzamiento","Competencia de la entidad destinataria"))))
+                .andExpect(status().isCreated());
+        long derivada=jdbc.queryForObject("select id_solicitud_derivada from encauzamientos_solicitud",Long.class);
+        String cuerpoDestino=json.writeValueAsString(Map.of("solicitudId",derivada,"ciudadanoId",ciudadanoId,
+                "fundamentos","El expediente nuevo del destino aún no admite apelación"));
+        mvc.perform(post("/api/apelaciones").header("Authorization","Bearer "+titular)
+                .contentType("application/json").content(cuerpoDestino)).andExpect(status().isUnprocessableEntity());
+        for (String ajeno : List.of(otro, token, destino, tercero)) {
+            mvc.perform(post("/api/apelaciones").header("Authorization","Bearer "+ajeno)
+                    .contentType("application/json").content(cuerpoDestino)).andExpect(status().isForbidden());
+        }
+        assertThat(jdbc.queryForObject("select count(*) from apelaciones",Long.class)).isZero();
+    }
+
+    @Test void origenConEncauzamientoTotalNoVencePorSilencio() throws Exception {
+        mvc.perform(post(base()+"/encauzamientos").header("Authorization","Bearer "+token)
+                .contentType("application/json").content(json.writeValueAsString(Map.of("entidadDestinoId",otraEntidadId,
+                        "alcance","TOTAL","motivoEncauzamiento","Competencia de la entidad destinataria"))))
+                .andExpect(status().isCreated());
+        jdbc.update("update solicitudes set fecha_limite=? where id_solicitud=?",LocalDate.now().minusDays(1),solicitudId);
+        scheduler.procesarAuditoriaDePlazos();
+        assertThat(estado()).isEqualTo("RECEPCIONADA");
+        assertThat(jdbc.queryForObject("select count(*) from intentos_notificacion where id_solicitud=?",Long.class,solicitudId)).isZero();
+    }
+
+    @Test void respuestaDenegatoriaNoSeConvierteEnSilencio() throws Exception {
+        responder("","DENEGACION_TOTAL").andExpect(status().isCreated());
+        jdbc.update("update solicitudes set fecha_limite=? where id_solicitud=?",LocalDate.now().minusDays(1),solicitudId);
+        scheduler.procesarAuditoriaDePlazos();
+        assertThat(estado()).isEqualTo("DENEGADA");
+        jdbc.update("update solicitudes set estado='EN_REVISION' where id_solicitud=?",solicitudId);
+        scheduler.procesarAuditoriaDePlazos();
+        assertThat(estado()).isEqualTo("EN_REVISION");
+        assertThat(jdbc.queryForObject("select count(*) from respuestas where id_solicitud=?",Long.class,solicitudId)).isEqualTo(1L);
+    }
+
+    @Test void apelacionExpresaFueraDeQuinceDiasHabilesSeAcepta() throws Exception {
+        responder("","ENTREGA_TOTAL").andExpect(status().isCreated());
+        jdbc.update("update respuestas set fecha_respuesta=? where id_solicitud=?",LocalDateTime.now().minusDays(60),solicitudId);
+        String titular=login("persona@example.invalid");
+        mvc.perform(post("/api/apelaciones").header("Authorization","Bearer "+titular)
+                .contentType("application/json").content(json.writeValueAsString(Map.of("solicitudId",solicitudId,
+                        "ciudadanoId",ciudadanoId,"fundamentos","La respuesta expresa se apela fuera del plazo"))))
+                .andExpect(status().isCreated());
+    }
+
     @Test void dosRespuestasConcurrentesSoloRegistranUna() throws Exception {
         String body=respuesta("ENTREGA_TOTAL");
         var codigos=concurrentes(

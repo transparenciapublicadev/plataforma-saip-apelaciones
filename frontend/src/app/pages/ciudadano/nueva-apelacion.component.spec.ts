@@ -16,6 +16,12 @@ function habilAnterior(iso: string): string {
   return dia;
 }
 
+function restarHabiles(iso: string, dias: number): string {
+  let dia = iso;
+  for (let restantes = dias; restantes > 0; restantes--) dia = habilAnterior(dia);
+  return dia;
+}
+
 describe('AppealForm — origen, documentos y registro autorizado', () => {
   const base = environment.apiUrl, expediente = 'SAIP-2026-00023';
   const original = { id: 88, solicitudId: 23, tipoDocumento: 'SOLICITUD_ORIGINAL', estado: 'ACTIVO',
@@ -570,6 +576,40 @@ describe('AppealForm — origen, documentos y registro autorizado', () => {
     expect(grupo.textContent).toContain('entregable.pdf');
     expect(grupo.textContent).toContain('En expediente');
     expect(f.componentInstance.documentosPara(2).map(d => d.id)).toEqual([90]);
+  });
+
+  it('a tiempo no muestra el aviso ni la casilla y deja presentar', () => {
+    const hoy = hoyLima();
+    const f = preparar({ ...solicitud, estado: 'RESPONDIDA', respuesta: { ...solicitud.respuesta, tipoRespuesta: 'ENTREGA_TOTAL', fechaRespuesta: restarHabiles(hoy, 14) } });
+    const c = f.componentInstance;
+    f.detectChanges();
+    expect(c.apelacionExtemporanea()).toBe(false);
+    expect(c.puedeEnviar()).toBe(true);
+    expect(f.nativeElement.textContent).not.toContain('improcedente por extemporánea');
+    expect(f.nativeElement.querySelector('#apelacion-extemporanea')).toBeNull();
+    expect(f.nativeElement.textContent).not.toContain('Deseo continuar');
+
+    c.solicitud.set({ ...c.solicitud()!, respuesta: { ...c.solicitud()!.respuesta!, fechaRespuesta: restarHabiles(hoy, 15) } });
+    f.detectChanges();
+    expect(c.apelacionExtemporanea()).toBe(false);
+    expect(f.nativeElement.querySelector('#apelacion-extemporanea')).toBeNull();
+    expect(c.puedeEnviar()).toBe(true);
+  });
+
+  it('pasados 15 días hábiles avisa, exige la casilla y permite continuar', () => {
+    const f = preparar({ ...solicitud, estado: 'RESPONDIDA', respuesta: { ...solicitud.respuesta, tipoRespuesta: 'ENTREGA_TOTAL', fechaRespuesta: restarHabiles(hoyLima(), 16) } });
+    const c = f.componentInstance;
+    f.detectChanges();
+    const casilla = f.nativeElement.querySelector('#apelacion-extemporanea') as HTMLInputElement;
+    expect(c.apelacionExtemporanea()).toBe(true);
+    expect(c.puedeEnviar()).toBe(false);
+    expect(f.nativeElement.textContent).toContain('Si presenta, el Tribunal la declarará improcedente por extemporánea.');
+    expect(casilla).not.toBeNull();
+    expect(casilla.checked).toBe(false);
+    expect(casilla.labels?.[0]?.textContent).toContain('Deseo continuar');
+    c.aceptaPresentacionExtemporanea = true;
+    f.detectChanges();
+    expect(c.puedeEnviar()).toBe(true);
   });
 
   it.each([{ hashSha256: null }, { hashSha256: 'incompleto' }, { sizeBytes: 0 }, { contentType: null }])('no ofrece clonar un antecedente sin versión recuperable: %j', cambio => {

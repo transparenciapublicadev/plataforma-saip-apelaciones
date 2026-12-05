@@ -100,6 +100,37 @@ export function diasHabilesParaApelar(ancla?: string | null, hoy = hoyLima()): n
     return diasHabilesVigentes(inicio, sumarHabiles(inicio, 15), hoy);
 }
 
+export const AVISO_APELACION_EXTEMPORANEA =
+    'Si presenta, el Tribunal la declarará improcedente por extemporánea.';
+
+/**
+ * Respuesta o denegatoria expresa cuyo plazo de 15 días hábiles ya terminó.
+ * El silencio, el cronograma incumplido y la ventana abierta de ampliación no usan este aviso.
+ */
+export function esApelacionExpresaExtemporanea(solicitud: Solicitud | null | undefined, hoy = hoyLima()): boolean {
+    if (!solicitud?.respuesta) return false;
+    const tipo = (solicitud.respuesta.tipoRespuesta || '').toUpperCase();
+    if (tipo === 'SILENCIO_ADMINISTRATIVO') return false;
+    const estado = (solicitud.estado || '').toUpperCase();
+    if (estado === 'VENCIDA') return false;
+    const ampliacion = ampliacionParaApelar(solicitud);
+    if (ampliacion) {
+        const cronograma = ampliacion.cronograma ?? [];
+        if (cronograma.some(hito => hito.incumplida === true
+            && (hito.ampliacionId == null || hito.ampliacionId === ampliacion.id))) {
+            return false;
+        }
+        const diasCronograma = diasApelacionCronograma(ampliacion, hoy);
+        if (diasCronograma !== null && diasCronograma >= 0) return false;
+        if (entregaApelable(ampliacion, hoy)) return false;
+    }
+    const expresa = tipo === 'ENTREGA_TOTAL' || tipo === 'ENTREGA_PARCIAL' || tipo === 'DENEGACION_TOTAL'
+        || estado === 'RESPONDIDA' || estado === 'DENEGADA';
+    if (!expresa) return false;
+    const dias = diasHabilesParaApelar(aISO(solicitud.respuesta.fechaRespuesta), hoy);
+    return dias !== null && dias < 0;
+}
+
 /**
  * Null hasta el día hábil siguiente al vencimiento ordinario.
  * Cero o más durante los 15 días hábiles. -1 cuando ese plazo ya terminó.

@@ -180,10 +180,9 @@ Despues de responder, el estado de negocio es `Respondida` o `SAIP atendida`.
 
 ### Apelacion desde SAIP
 
-- Si existe denegatoria expresa, el documento oficial contiene dos referencias: una tabla con 15 dias calendario y el Art. 34.2 con 15 dias habiles.
-- Regla normativa citada por el propio documento: ante denegatoria expresa, el plazo no debe ser mayor a 15 dias habiles.
-- Ante denegatoria tacita o silencio administrativo negativo, no existe plazo perentorio.
-- Esta diferencia debe resolverse como decision de producto/legal antes de cambiar codigo productivo.
+- El Mapa, pág. 1, 3, 4 y 9, fija 15 días hábiles para apelar una denegatoria expresa o una respuesta. Ante silencio no hay plazo perentorio.
+- Confirmado por Kelly: si el ciudadano presenta fuera de esos 15 días hábiles, el backend acepta el recurso. La web le avisa que, si presenta, el Tribunal la declarará improcedente por extemporánea, y puede continuar.
+- El alta ciudadana solo procede si la SAIP está respondida (cualquier tipo), denegada, vencida por silencio, con un cronograma incumplido o con una ampliación apelable. Una `RECEPCIONADA` común y el expediente nuevo del destino responden 422.
 
 ## Estados SAIP
 

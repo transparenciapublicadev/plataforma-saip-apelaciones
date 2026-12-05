@@ -693,7 +693,7 @@ describe('Panel ciudadano — consultas y presentación verificables', () => {
     expect(component.puedePresentarApelacion(sanRequest)).toBe(true);
 
     const responded = { ...request(98, 'RESPONDIDA'), apelacion: null } as unknown as Solicitud;
-    expect(component.puedePresentarApelacion(responded)).toBe(false);
+    expect(component.puedePresentarApelacion(responded)).toBe(true);
 
     const alreadyAppealed = { ...request(99, 'DENEGADA'), apelacion: { id: 12, expediente: 'TTAIP-0012' } } as unknown as Solicitud;
     expect(component.puedePresentarApelacion(alreadyAppealed)).toBe(false);
@@ -783,6 +783,50 @@ describe('Panel ciudadano — consultas y presentación verificables', () => {
     expect(panel.textContent).toContain('Último día');
     expect(panel.textContent).not.toMatch(/0 días hábiles|Plazo vencido/);
     expect(component.puedePresentarApelacion(solicitud)).toBe(false);
+  });
+
+  function restarHabiles(iso: string, dias: number): string {
+    let dia = iso;
+    for (let restantes = dias; restantes > 0; restantes--) {
+      dia = sumarDias(dia, -1);
+      while (!esHabil(dia)) dia = sumarDias(dia, -1);
+    }
+    return dia;
+  }
+  function tarjetaRespondida(fechaRespuesta: string): Solicitud {
+    return { ...request(98, 'RESPONDIDA'), apelacion: null, respuesta: { id: 3, tipoRespuesta: 'ENTREGA_TOTAL', fechaRespuesta } } as unknown as Solicitud;
+  }
+  function botonApelarTarjeta(): HTMLButtonElement | undefined {
+    return Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find(b => b.textContent?.includes('Presentar apelación'));
+  }
+
+  it('en la tarjeta, una respuesta dentro de 15 días hábiles no muestra el aviso ni la casilla', () => {
+    const reciente = tarjetaRespondida(restarHabiles(hoyLima(), 15));
+    find.mockReturnValue(of([reciente]));
+    fixture.detectChanges();
+    expect(component.puedePresentarApelacion(reciente)).toBe(true);
+    expect(component.apelacionExtemporanea(reciente)).toBe(false);
+    expect(component.accionPrincipal()?.ctaLabel).toBe('Apelar al Tribunal');
+    expect(component.accionPrincipal()?.detalle).toContain('dentro de 15 días hábiles');
+    expect(component.accionPrincipal()?.detalle).not.toContain('improcedente por extemporánea');
+    expect(fixture.nativeElement.textContent).not.toContain('improcedente por extemporánea');
+    expect(fixture.nativeElement.textContent).not.toContain('Deseo continuar');
+    expect(fixture.nativeElement.querySelector('#apelacion-extemporanea')).toBeNull();
+    expect(botonApelarTarjeta()).toBeDefined();
+  });
+
+  it('en la tarjeta, pasados 15 días hábiles desde la respuesta, avisa y deja presentar', () => {
+    const tardia = tarjetaRespondida(restarHabiles(hoyLima(), 16));
+    find.mockReturnValue(of([tardia]));
+    fixture.detectChanges();
+    expect(component.apelacionExtemporanea(tardia)).toBe(true);
+    expect(component.accionPrincipal()?.ctaLabel).toBe('Apelar al Tribunal');
+    expect(component.accionPrincipal()?.detalle).toContain('Si presenta, el Tribunal la declarará improcedente por extemporánea.');
+    expect(fixture.nativeElement.textContent).toContain('Si presenta, el Tribunal la declarará improcedente por extemporánea.');
+    expect(fixture.nativeElement.textContent).not.toContain('Deseo continuar');
+    expect(fixture.nativeElement.querySelector('#apelacion-extemporanea')).toBeNull();
+    expect(botonApelarTarjeta()).toBeDefined();
   });
 
   it('incluye EN_PRECISION, POR_RECOGER y ENCAUZADA en solicitudesActivas y excluye solicitudes históricas respondidas', () => {

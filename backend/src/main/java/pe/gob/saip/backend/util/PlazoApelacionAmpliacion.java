@@ -25,6 +25,15 @@ public final class PlazoApelacionAmpliacion {
         }
     }
 
+    /** Ventana del cronograma, entrega recibida o hito incumplido. Sin ampliación, no abre la apelación. */
+    public static boolean porAmpliacion(Solicitud solicitud, LocalDate hoy) {
+        AmpliacionPlazoSolicitud activa = activa(solicitud);
+        if (activa == null) {
+            return false;
+        }
+        return cronogramaAbierto(activa, hoy) || entregaAbierta(activa, hoy) || incumplida(activa, hoy);
+    }
+
     public static boolean permite(Solicitud solicitud, LocalDate hoy) {
         AmpliacionPlazoSolicitud activa = activa(solicitud);
         if (activa == null) {

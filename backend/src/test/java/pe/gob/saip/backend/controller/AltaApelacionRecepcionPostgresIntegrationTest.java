@@ -108,8 +108,24 @@ class AltaApelacionRecepcionPostgresIntegrationTest {
     long cuenta(String table){return jdbc.queryForObject("select count(*) from "+table,Long.class);}
     @Test void reproduceAltaLegacyConSubidaRechazadaConservaApelacionExpedienteEHistorial() throws Exception {
         long id=solicitud();
+        String cuerpo=json.writeValueAsString(Map.of("solicitudId",id,"ciudadanoId",ciudadanoId,"fundamentos","Revisión sintética"));
+        mvc.perform(post("/api/apelaciones").header("Authorization","Bearer "+token).contentType("application/json").content(cuerpo))
+            .andExpect(status().isUnprocessableEntity());
+        assertThat(cuenta("apelaciones")).isZero();
+        var funcionario=new Funcionario();
+        funcionario.setEmail("funcionario@example.invalid");
+        funcionario.setPassword(encoder.encode("Sintetico-2026!"));
+        funcionario.setNombreCompleto("Funcionario sintético");
+        funcionario.setTipoUsuario(Usuario.TipoUsuario.FUNCIONARIO);
+        funcionario.setEntidad(entidades.findById(entidadId).orElseThrow());
+        long funcionarioId=funcionarios.saveAndFlush(funcionario).getId();
+        mvc.perform(post("/api/respuestas").header("Authorization","Bearer "+login(funcionario.getEmail()))
+            .contentType("application/json").content(json.writeValueAsString(Map.of("solicitudId",id,"funcionarioId",funcionarioId,
+                "tipoRespuesta","DENEGACION_TOTAL","contenido","Información sintética aportada por el operador",
+                "causalDenegatoria","Causal de prueba aportada","fundamentoLegal","Referencia de prueba aportada"))))
+            .andExpect(status().isCreated());
         var r=json.readTree(mvc.perform(post("/api/apelaciones").header("Authorization","Bearer "+token).contentType("application/json")
-            .content(json.writeValueAsString(Map.of("solicitudId",id,"ciudadanoId",ciudadanoId,"fundamentos","Revisión sintética"))))
+            .content(cuerpo))
             .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
         mvc.perform(multipart("/api/documentos/upload").file(new MockMultipartFile("file","vacio.pdf","application/pdf",new byte[0]))
             .param("apelacionId",r.path("id").asString()).param("tipoDocumento","SOLICITUD_ORIGINAL")

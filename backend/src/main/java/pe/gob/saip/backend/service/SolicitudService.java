@@ -118,7 +118,22 @@ public class SolicitudService {
             throw new IllegalArgumentException(
                     "El expediente de origen encauzado no admite apelación en su estado actual");
         }
+        if (!admiteApelacion(solicitud)) {
+            throw new IllegalArgumentException("La solicitud no admite apelación en su estado actual");
+        }
         PlazoApelacionAmpliacion.validar(solicitud, LocalDate.now(ZONA_LIMA));
+    }
+
+    /** Respondida de cualquier tipo, denegada, vencida, cronograma incumplido o ampliación apelable. */
+    private boolean admiteApelacion(Solicitud solicitud) {
+        Solicitud.EstadoSolicitud estado = solicitud.getEstado();
+        if (estado == Solicitud.EstadoSolicitud.RESPONDIDA
+                || estado == Solicitud.EstadoSolicitud.DENEGADA
+                || estado == Solicitud.EstadoSolicitud.VENCIDA
+                || solicitud.getRespuesta() != null) {
+            return true;
+        }
+        return PlazoApelacionAmpliacion.porAmpliacion(solicitud, LocalDate.now(ZONA_LIMA));
     }
 
     /** El detalle web no ofrece apelar el origen mientras el total no dejó denegatoria, respuesta o vencimiento. */

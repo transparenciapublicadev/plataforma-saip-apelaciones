@@ -211,6 +211,18 @@
             }
           </div>
         </section>
+        @if (apelacionExtemporanea()) {
+          <section class="form-shell" role="note">
+            <div class="p-6 md:p-7 space-y-3">
+              <p class="text-sm text-foreground/85 leading-relaxed">{{ avisoApelacionExtemporanea }}</p>
+              <label class="flex items-start gap-3 text-sm">
+                <input id="apelacion-extemporanea" type="checkbox" name="aceptaPresentacionExtemporanea" [(ngModel)]="aceptaPresentacionExtemporanea" [disabled]="bloqueado()">
+                <span>Deseo continuar y presentar el recurso</span>
+              </label>
+              <p id="apelacion-extemporanea-error" class="field-hint text-destructive">{{ errores()['extemporanea'] }}</p>
+            </div>
+          </section>
+        }
         <section class="form-shell"><div class="p-6 md:p-7 flex flex-col md:flex-row items-start md:items-center justify-between gap-5"><div class="flex items-start gap-3"><div class="w-10 h-10 rounded-md flex items-center justify-center flex-shrink-0" style="background:var(--brand-subtle);border:1px solid var(--brand-200)"><svg aria-hidden="true" lucideInfo class="w-4 h-4" style="color:var(--brand-700)"></svg></div><p class="text-sm text-muted-foreground leading-relaxed">Al presentar el recurso, declara que la información es verídica. El Tribunal califica la procedencia con los documentos y fundamentos registrados.</p></div><button type="button" class="btn-brand !px-6 !py-3 whitespace-nowrap justify-center" [disabled]="!puedeEnviar()" (click)="abrirConfirmacionApelacion()"><svg aria-hidden="true" lucideSend class="w-4 h-4"></svg>Presentar apelación</button></div></section>
       </fieldset>
       <p role="note" class="text-xs text-muted-foreground">Los fundamentos y archivos nuevos se conservan mientras permanezca en este formulario. Si el envío queda pendiente, consulte su recepción antes de salir.</p>
