@@ -227,7 +227,28 @@ class AltaApelacionRecepcionPostgresIntegrationTest {
                 .content(json.writeValueAsString(Map.of("responsableEntidad","Funcionario sintético","referenciaExpedienteElevado","Remisión sintética"))))
             .andExpect(status().isOk());
         jdbc.update("update recepciones_alta_apelacion set fecha_recepcion=fecha_recepcion - interval '30 days' where id_apelacion=?",apelacionId);
-        assertThat(plazoEnPanel(solicitudId).path("diasRestantes").asInt()).isEqualTo(7);
+        var plazo = plazoEnPanel(solicitudId);
+        assertThat(plazo.path("diasRestantes").asInt()).isEqualTo(7);
+        assertThat(plazo.path("fechaLimite").asString()).isEqualTo(calendario.calcularFechaVencimiento(calendario.hoy(), 7).toString());
+    }
+    @Test void panelDirectaDelSabado5DeDiciembreUsaLaFechaEfectiva() throws Exception {
+        long solicitudId = solicitud();
+        long apelacionId = recibir(vinculada(UUID.randomUUID().toString(), solicitudId), archivo("original.txt"))
+                .path("apelacion").path("id").asLong();
+        LocalDate presentada = LocalDate.of(2026, 12, 5);
+        jdbc.update("update recepciones_alta_apelacion set fecha_recepcion=? where id_apelacion=?",
+                presentada.atStartOfDay(), apelacionId);
+        LocalDate efectiva = calendario.recepcionEfectiva(presentada, entidadId);
+        assertThat(efectiva).isEqualTo(LocalDate.of(2026, 12, 7));
+        assertThat(calendario.calcularFechaVencimiento(efectiva, 1)).isEqualTo(LocalDate.of(2026, 12, 10));
+        var plazo = plazoEnPanel(solicitudId);
+        assertThat(plazo.path("fechaLimite").asString()).isEqualTo("2026-12-18");
+        assertThat(plazo.path("fechaLimite").asString())
+                .isEqualTo(calendario.calcularFechaVencimiento(efectiva, 7).toString());
+        if (!calendario.hoy().isAfter(efectiva)) {
+            assertThat(plazo.path("diasRestantes").asInt()).isEqualTo(7);
+            assertThat(plazo.path("vencido").asBoolean()).isFalse();
+        }
     }
     JsonNode antecedente(long source)throws Exception {
         return subirAntecedente("solicitudId",source,"SOLICITUD_ORIGINAL","origen.txt",BYTES);
