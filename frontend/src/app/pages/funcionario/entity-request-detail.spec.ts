@@ -387,7 +387,7 @@ describe('EntityRequestDetail — relaciones, registros y contexto', () => {
       c.ampliacionCronograma.set([{ numeroEntrega: 1, descripcion: 'Entrega registrada', fechaProgramada: '2026-10-25' }]); c.registrarAmpliacion();
     } else if (command === 'registrarEncauzamiento') { c.encauzamientoEntidadDestinoId.set(5); c.encauzamientoMotivo.set('Motivo'); c.registrarEncauzamiento(); }
     else if (command === 'emitirLiquidacion') { c.liquidacionMonto.set('1.50'); c.liquidacionConcepto.set('Concepto'); c.liquidacionFechaNotificacion.set('2026-10-20'); c.emitirLiquidacion(); }
-    else c.actualizarLiquidacion(c.liquidaciones()[0], 'PAGADA');
+    else c.actualizarLiquidacion(c.liquidaciones()[0], 'CANCELADA');
     expect(pending.observed).toBe(true);
     auth.obtenerSesion.mockReturnValue({ token: 'sesion-nueva', usuarioId: 8, funcionarioId: 8, entidadId: 3 }); auth.cambiosSesion.update((n: number) => n + 1); f.detectChanges();
     expect(pending.observed).toBe(false); pending.next({ id: 8 }); expect(c.solicitud()).toBeNull(); expect(solicitudes.findByExpediente).toHaveBeenCalledTimes(1);

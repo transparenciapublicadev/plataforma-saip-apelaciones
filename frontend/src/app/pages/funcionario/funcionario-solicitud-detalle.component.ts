@@ -1097,7 +1097,7 @@ export class FuncionarioSolicitudDetalleComponent implements OnInit, OnDestroy {
     }));
   }
 
-  actualizarLiquidacion(liquidacion: LiquidacionCostoSolicitud, estado: 'PAGADA' | 'RECOGIDA' | 'CANCELADA'): void {
+  actualizarLiquidacion(liquidacion: LiquidacionCostoSolicitud, estado: 'RECOGIDA' | 'CANCELADA'): void {
     if (!this.contextoVigente() || this.liquidacionUpdateLoading() || !this.liquidaciones().some(item => item.id === liquidacion.id)) return;
     const vigente = this.operacionVigente();
     const sol = this.solicitud();
@@ -1115,11 +1115,9 @@ export class FuncionarioSolicitudDetalleComponent implements OnInit, OnDestroy {
     }).subscribe({
       next: () => {
         if (!vigente()) return;
-        const message = estado === 'PAGADA'
-          ? 'Pago registrado en la liquidación.'
-          : estado === 'RECOGIDA'
-            ? 'Recojo registrado; consulte el estado recuperado de la solicitud.'
-            : 'Liquidación cancelada.';
+        const message = estado === 'RECOGIDA'
+          ? 'Recojo registrado; consulte el estado recuperado de la solicitud.'
+          : 'Liquidación cancelada.';
         this.liquidacionSuccess.set(message);
         this.liquidacionUpdateLoading.set(false);
         this.cargarSolicitud(sol.expediente, 'liquidacion');
