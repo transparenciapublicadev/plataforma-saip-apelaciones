@@ -1695,7 +1695,7 @@ export class CiudadanoDashboardComponent implements OnInit, OnDestroy {
     };
   }
 
-  /** Plazo operativo de segunda calificación, contado desde el día siguiente a la recepción del escrito. */
+  /** Siete días hábiles de segunda calificación, desde el día hábil siguiente a la recepción de la subsanación. */
   private indicadorSegundaCalificacion(solicitud: Solicitud): IndicadorBandeja {
     const inicio = (solicitud.apelacion?.recepcionSubsanacion || '').slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(inicio)) {

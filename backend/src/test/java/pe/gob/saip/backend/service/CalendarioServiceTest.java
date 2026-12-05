@@ -56,6 +56,7 @@ class CalendarioServiceTest {
         assertThat(dto).isNotNull();
         assertThat(dto.version()).isEqualTo(1);
         assertThat(dto.plazos()).containsEntry("SAIP_ATENCION", 10);
+        assertThat(dto.plazos()).containsEntry("TTAIP_CALIFICACION_2", 7);
         assertThat(dto.tarifas()).isNotNull();
     }
 

@@ -281,7 +281,7 @@ El sistema permite dos canales compatibles para una apelacion vinculada a una SA
 ### Segunda calificacion
 
 - Aplica solo si hubo inadmisibilidad y el ciudadano subsano.
-- Plazo: 7 dias habiles desde la subsanacion valida.
+- Plazo: 7 dias habiles contados desde el dia habil siguiente a la subsanacion valida.
 - Puede terminar en admision/admisibilidad o improcedencia.
 - La notificación eficaz a la entidad inicia el plazo de resolución. Con ambas notificaciones acreditadas, la segunda calificación admitida pasa a resolución final.
 

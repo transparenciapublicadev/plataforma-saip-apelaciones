@@ -60,7 +60,7 @@ public class CalendarioService {
         plazos.put("TTAIP_ELEVACION", config.getPlazoTtaipElevacion() != null ? config.getPlazoTtaipElevacion() : 2);
         plazos.put("TTAIP_CALIFICACION_1", config.getPlazoTtaipCalificacion() != null ? config.getPlazoTtaipCalificacion() : 7);
         plazos.put("TTAIP_SUBSANACION", config.getPlazoTtaipSubsanacion() != null ? config.getPlazoTtaipSubsanacion() : 2);
-        plazos.put("TTAIP_CALIFICACION_2", 10);
+        plazos.put("TTAIP_CALIFICACION_2", 7);
         plazos.put("TTAIP_DESCARGOS", config.getPlazoTtaipDescargos() != null ? config.getPlazoTtaipDescargos() : 7);
         plazos.put("TTAIP_INFORME_ORAL", config.getPlazoTtaipInformeOral() != null ? config.getPlazoTtaipInformeOral() : 3);
         plazos.put("TTAIP_INFO_COMPLEMENTARIA", config.getPlazoTtaipInfoComplementaria() != null ? config.getPlazoTtaipInfoComplementaria() : 3);
