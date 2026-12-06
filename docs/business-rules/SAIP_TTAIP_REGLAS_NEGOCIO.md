@@ -228,6 +228,10 @@ El sistema permite dos canales compatibles para una apelacion vinculada a una SA
 - Si el ciudadano presenta la apelacion ante la entidad, esta tiene 2 dias habiles para elevarla al TTAIP, contados desde la fecha efectiva de esa presentacion.
 - Si la entidad omite elevar el recurso, el ciudadano puede comunicarlo al TTAIP adjuntando prueba de presentacion.
 - El TTAIP puede admitir excepcionalmente el recurso, sin perjuicio de la responsabilidad de la entidad.
+- La queja contra la entidad es otro tramite, con su propia calificacion, y esta fuera del alcance del sistema. No hay flujo de queja.
+- Si la entidad no eleva, hay dos caminos. Presentada el sabado 5/12/2026, se considera ingresada el lunes 7/12 y la entidad tiene el 10/12 y el 11/12 para elevar.
+  - Con la apelacion adjunta: el lunes 14/12 el ciudadano comunica la omision. Esa comunicacion es la llegada al Tribunal: dia 0 el 14/12 y dia 1 el martes 15/12. La admision excepcional posterior no mueve ese ancla. Si la comunicacion cae en sabado, domingo o feriado, la fecha efectiva es el siguiente dia habil. Si no hay fecha de comunicacion, el panel usa la apertura del expediente.
+  - Sin la apelacion adjunta: el Tribunal pide el expediente a la entidad. Cuando la entidad lo remite, esa llegada es el dia 0 y el dia habil siguiente es el dia 1, aunque hayan pasado los 2 dias. Esa remision tardia todavia no abre expediente: `elevar()` la rechaza al superar el limite.
 - Implementacion actual: `ElevacionApelacionTtaip` registra apelacion, entidad de origen, fecha de presentacion, fecha limite calculada en 2 dias habiles desde la fecha efectiva, cargo, referencia de remision, responsables, prueba de omision, estado y trazabilidad.
 - Estados operativos: `PENDIENTE`, `ELEVADA`, `VENCIDA_NO_ELEVADA`, `COMUNICADA_POR_CIUDADANO` y `ADMITIDA_EXCEPCIONALMENTE`.
 - Una apelacion en `PENDIENTE_ELEVACION` no puede aparecer en primera calificacion ni abrir `ExpedienteTtaip`.
@@ -258,7 +262,7 @@ El sistema permite dos canales compatibles para una apelacion vinculada a una SA
 
 ### Primera calificacion
 
-- Plazo: 7 dias habiles desde el dia habil siguiente a la fecha efectiva de llegada al TTAIP. Si esa llegada cae en sabado, domingo o feriado, la fecha efectiva es el siguiente dia habil y ese dia es el dia 0. El dia 1 es el dia habil siguiente. La misma regla vale para la elevacion, la presentacion directa o externa y la admision excepcional. Una elevacion tardia cuenta desde esa llegada, no desde la presentacion ante la entidad.
+- Plazo: 7 dias habiles desde el dia habil siguiente a la fecha efectiva de llegada al TTAIP. Si esa llegada cae en sabado, domingo o feriado, la fecha efectiva es el siguiente dia habil y ese dia es el dia 0. El dia 1 es el dia habil siguiente. La misma regla vale para la elevacion y la presentacion directa o externa. En la admision excepcional la llegada es la comunicacion del ciudadano, no la fecha de apertura. Una elevacion cuenta desde la llegada al Tribunal, no desde la presentacion ante la entidad.
 - Puede emitir:
   - Admisibilidad: el recurso queda apto y se notifica a ciudadano y entidad.
   - Inadmisibilidad: defectos subsanables; se notifica solo al recurrente/ciudadano.
