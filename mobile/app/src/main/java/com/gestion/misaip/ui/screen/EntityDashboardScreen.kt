@@ -326,10 +326,11 @@ private fun EntityDashboardContent(
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                items(uiState.elevacionesPendientes, key = { it.id }) { elevacion ->
+                                items(uiState.elevacionesPendientes, key = { it.elevacion.id }) { item ->
                                     ElevacionPendienteCard(
-                                        elevacion = elevacion,
-                                        onElevar = { elevacionSeleccionada = elevacion }
+                                        elevacion = item.elevacion,
+                                        fueraDePlazo = item.fueraDePlazo,
+                                        onElevar = { elevacionSeleccionada = item.elevacion }
                                     )
                                 }
                             }
@@ -422,6 +423,7 @@ private fun EntityDashboardContent(
 @Composable
 private fun ElevacionPendienteCard(
     elevacion: ElevacionApelacion,
+    fueraDePlazo: Boolean,
     onElevar: () -> Unit
 ) {
     Card(
@@ -431,6 +433,14 @@ private fun ElevacionPendienteCard(
         Column(modifier = Modifier.padding(12.dp)) {
             Text(elevacion.expedienteReservado, fontWeight = FontWeight.Bold)
             Text("Límite: ${elevacion.fechaLimiteElevacion}", style = MaterialTheme.typography.bodySmall)
+            if (fueraDePlazo) {
+                Text(
+                    "Fuera de plazo",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    fontWeight = FontWeight.Bold
+                )
+            }
             Text(elevacion.referenciaCargoPresentacion, style = MaterialTheme.typography.bodySmall)
             Spacer(modifier = Modifier.height(8.dp))
             FilledTonalButton(onClick = onElevar, modifier = Modifier.fillMaxWidth()) {

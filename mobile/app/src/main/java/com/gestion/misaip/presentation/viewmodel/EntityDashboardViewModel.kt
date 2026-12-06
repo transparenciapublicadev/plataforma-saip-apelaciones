@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gestion.misaip.core.domain.model.Solicitud
 import com.gestion.misaip.core.domain.model.ElevacionApelacion
+import com.gestion.misaip.core.domain.model.EstadoElevacionApelacion
 import com.gestion.misaip.core.domain.model.RegistrarElevacionApelacion
 import com.gestion.misaip.core.domain.usecase.apelacion.ElevarApelacionUseCase
 import com.gestion.misaip.core.domain.usecase.apelacion.GetPendientesElevacionEntidadUseCase
@@ -21,6 +22,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.IOException
+import java.time.LocalDate
+import java.time.ZoneId
 
 @Immutable
 data class EntityDashboardUiState(
@@ -34,11 +37,17 @@ data class EntityDashboardUiState(
     val busqueda: String = "",
     val solicitudesUrgentes: List<Solicitud> = emptyList(),
     val solicitudesNotificarCostos: List<Solicitud> = emptyList(),
-    val elevacionesPendientes: List<ElevacionApelacion> = emptyList(),
+    val elevacionesPendientes: List<ElevacionPendienteItem> = emptyList(),
     val isLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
     val puedeCargarMas: Boolean = false,
     val errorMessage: String? = null
+)
+
+@Immutable
+data class ElevacionPendienteItem(
+    val elevacion: ElevacionApelacion,
+    val fueraDePlazo: Boolean
 )
 
 data class SolicitudEntidadItem(
@@ -61,7 +70,8 @@ class EntityDashboardViewModel(
     private val cargarSolicitudesEntidadPaginaUseCase: CargarSolicitudesEntidadPaginaUseCase,
     private val iniciarRevisionUseCase: IniciarRevisionUseCase,
     private val getPendientesElevacionEntidadUseCase: GetPendientesElevacionEntidadUseCase,
-    private val elevarApelacionUseCase: ElevarApelacionUseCase
+    private val elevarApelacionUseCase: ElevarApelacionUseCase,
+    private val hoy: () -> LocalDate = { LocalDate.now(ZoneId.of("America/Lima")) }
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(EntityDashboardUiState())
@@ -123,7 +133,7 @@ class EntityDashboardViewModel(
                 hayMasSolicitudes = pagina.tieneSiguiente
                 totalSolicitudes = pagina.totalElementos
                 val elevaciones = runCatching {
-                    getPendientesElevacionEntidadUseCase(entidadId)
+                    elevacionesParaRemitir(getPendientesElevacionEntidadUseCase(entidadId), hoy())
                 }.getOrElse { _uiState.value.elevacionesPendientes }
                 actualizarVista(usuario.nombre, usuario.entidad ?: "", usuario.cargo ?: "", elevaciones)
             } catch (e: Exception) {
@@ -140,7 +150,7 @@ class EntityDashboardViewModel(
         nombreUsuario: String,
         entidad: String,
         cargo: String,
-        elevacionesPendientes: List<ElevacionApelacion>
+        elevacionesPendientes: List<ElevacionPendienteItem>
     ) {
             val solicitudes = solicitudesCargadas
             // Calcular estadísticas desde los datos
@@ -280,6 +290,24 @@ class EntityDashboardViewModel(
 
     private companion object {
         const val TAMANO_PAGINA = 20
+    }
+}
+
+internal fun elevacionesParaRemitir(
+    elevaciones: List<ElevacionApelacion>,
+    hoy: LocalDate
+): List<ElevacionPendienteItem> {
+    return elevaciones.mapNotNull { elevacion ->
+        if (elevacion.estado != EstadoElevacionApelacion.PENDIENTE
+            && elevacion.estado != EstadoElevacionApelacion.VENCIDA_NO_ELEVADA
+        ) {
+            return@mapNotNull null
+        }
+        val limite = runCatching { LocalDate.parse(elevacion.fechaLimiteElevacion) }.getOrNull()
+        ElevacionPendienteItem(
+            elevacion = elevacion,
+            fueraDePlazo = limite != null && hoy.isAfter(limite)
+        )
     }
 }
 
