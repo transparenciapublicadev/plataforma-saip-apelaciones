@@ -61,7 +61,8 @@ public class PanelConsultaRepository {
             when ev.estado_elevacion='ELEVADA'
                 then cast(ev.fecha_elevacion_ttaip at time zone 'America/Lima' as date)
             when ev.estado_elevacion='ADMITIDA_EXCEPCIONALMENTE'
-                then cast(ex.fecha_apertura at time zone 'America/Lima' as date)
+                then coalesce(cast(ev.fecha_comunicacion_ciudadano at time zone 'America/Lima' as date),
+                              cast(ex.fecha_apertura at time zone 'America/Lima' as date))
             when ev.id_apelacion is null and ra.modalidad in ('DIRECTA_TTAIP','EXTERNA')
                 then cast(ra.fecha_recepcion as date)
         end a_recepcion_tribunal,

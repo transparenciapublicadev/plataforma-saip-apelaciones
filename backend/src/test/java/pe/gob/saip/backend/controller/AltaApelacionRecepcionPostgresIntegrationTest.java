@@ -12,7 +12,16 @@ import java.util.concurrent.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.reset;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -64,7 +73,7 @@ class AltaApelacionRecepcionPostgresIntegrationTest {
     @Autowired DocumentoRepository documentos;
     @Autowired FuncionarioRepository funcionarios;
     @Autowired Flyway flyway;
-    @Autowired PlazoCalculadorService calendario;
+    @MockitoSpyBean PlazoCalculadorService calendario;
     @Autowired PlatformTransactionManager manager;
     @LocalServerPort int port;
     long ciudadanoId, entidadId;
@@ -533,6 +542,86 @@ class AltaApelacionRecepcionPostgresIntegrationTest {
             Files.writeString(Path.of(dir,"openapi-alta-apelacion.json"),response.body());
             Files.writeString(Path.of(dir,"flyway-alta-apelacion.txt"),Arrays.toString(Arrays.stream(flyway.info().applied()).map(m->m.getVersion()+" "+m.getDescription()+" "+m.getChecksum()).toArray()));}
     }
+    @Test void panelExcepcionalDel14DeDiciembreCuentaDesdeLaComunicacion() throws Exception {
+        long solicitudId = solicitud();
+        long apelacionId = apelacionAnteEntidad(solicitudId);
+        assertThat(jdbc.queryForObject(
+                "select fecha_limite_elevacion from elevaciones_apelacion_ttaip where id_apelacion=?",
+                LocalDate.class, apelacionId)).isEqualTo(LocalDate.of(2026, 12, 11));
+        LocalDate comunicacion = LocalDate.of(2026, 12, 14);
+        LocalDate admision = LocalDate.of(2026, 12, 17);
+        enElDia(comunicacion, () -> comunicarOmision(apelacionId));
+        enElDia(admision, () -> admitirExcepcionalmente(apelacionId));
+        assertThat(fechaGuardada("fecha_comunicacion_ciudadano", apelacionId)).isEqualTo(comunicacion);
+        assertThat(jdbc.queryForObject(
+                "select cast(fecha_apertura at time zone 'America/Lima' as date) from expedientes_ttaip where id_apelacion=?",
+                LocalDate.class, apelacionId)).isEqualTo(admision);
+        LocalDate ancla = calendario.recepcionEfectiva(comunicacion, entidadId);
+        assertThat(ancla).isEqualTo(comunicacion);
+        assertThat(calendario.calcularFechaVencimiento(ancla, 1)).isEqualTo(LocalDate.of(2026, 12, 15));
+        enElDia(admision, () -> {
+            var plazo = plazoEnPanel(solicitudId);
+            assertThat(plazo.path("fechaLimite").asString()).isEqualTo("2026-12-23");
+            assertThat(plazo.path("fechaLimite").asString())
+                    .isEqualTo(calendario.calcularFechaVencimiento(ancla, 7).toString());
+        });
+        jdbc.update("update elevaciones_apelacion_ttaip set fecha_comunicacion_ciudadano=null where id_apelacion=?", apelacionId);
+        enElDia(admision, () -> assertThat(plazoEnPanel(solicitudId).path("fechaLimite").asString())
+                .isEqualTo(calendario.calcularFechaVencimiento(admision, 7).toString()));
+        jdbc.update("update elevaciones_apelacion_ttaip set fecha_comunicacion_ciudadano=? where id_apelacion=?",
+                comunicacion.atTime(12, 0), apelacionId);
+        assertThat(fechaGuardada("fecha_comunicacion_ciudadano", apelacionId)).isEqualTo(comunicacion);
+    }
+    long apelacionAnteEntidad(long solicitudId) throws Exception {
+        var datos = vinculada(UUID.randomUUID().toString(), solicitudId);
+        datos.put("modalidad", "ANTE_ENTIDAD");
+        datos.put("fechaPresentacionAnteEntidad", "2026-12-05");
+        datos.put("referenciaCargoPresentacion", "Cargo sintético");
+        return recibir(datos, archivo("original.txt")).path("apelacion").path("id").asLong();
+    }
+    void comunicarOmision(long apelacionId) throws Exception {
+        mvc.perform(post("/api/apelaciones/" + apelacionId + "/elevacion/comunicacion-ciudadana")
+                .header("Authorization", "Bearer " + token).contentType("application/json")
+                .content(json.writeValueAsString(Map.of(
+                        "referenciaPruebaOmision", "Apelación adjunta sintética",
+                        "observacion", "La entidad no elevó el recurso"))))
+            .andExpect(status().isOk());
+    }
+    void admitirExcepcionalmente(long apelacionId) throws Exception {
+        Usuario tribunal = new Usuario();
+        tribunal.setEmail("tribunal-excepcional@example.invalid");
+        tribunal.setPassword(encoder.encode("Sintetico-2026!"));
+        tribunal.setTipoUsuario(Usuario.TipoUsuario.TTAIP);
+        usuarios.saveAndFlush(tribunal);
+        mvc.perform(post("/api/apelaciones/" + apelacionId + "/elevacion/admitir-excepcionalmente")
+                .header("Authorization", "Bearer " + login(tribunal.getEmail())).contentType("application/json")
+                .content(json.writeValueAsString(Map.of(
+                        "responsableTtaip", "Operador sintético",
+                        "observacion", "Admisión excepcional con la apelación adjunta"))))
+            .andExpect(status().isOk());
+    }
+    LocalDate fechaGuardada(String columna, long apelacionId) {
+        return jdbc.queryForObject(
+                "select cast(" + columna + " at time zone 'America/Lima' as date) from elevaciones_apelacion_ttaip where id_apelacion=?",
+                LocalDate.class, apelacionId);
+    }
+    void enElDia(LocalDate dia, Accion accion) throws Exception {
+        LocalDateTime momento = dia.atTime(12, 0);
+        doReturn(dia).when(calendario).hoy();
+        try (var fechas = mockStatic(LocalDate.class, CALLS_REAL_METHODS);
+             var tiempos = mockStatic(LocalDateTime.class, CALLS_REAL_METHODS)) {
+            fechas.when(LocalDate::now).thenReturn(dia);
+            fechas.when(() -> LocalDate.now(any(ZoneId.class))).thenReturn(dia);
+            tiempos.when(LocalDateTime::now).thenReturn(momento);
+            tiempos.when(() -> LocalDateTime.now(any(ZoneId.class))).thenReturn(momento);
+            tiempos.when(() -> LocalDateTime.now(any(Clock.class))).thenReturn(momento);
+            accion.ejecutar();
+        } finally {
+            reset(calendario);
+        }
+    }
+    @FunctionalInterface interface Accion { void ejecutar() throws Exception; }
+
     @TestConfiguration static class DescartarConfirmacion {
         @Bean Filter descartarAltaApelacion(){return (request,response,chain)->{chain.doFilter(request,response);
             if("true".equals(((HttpServletRequest)request).getHeader("X-Sintetico-Descartar")))throw new IOException("Confirmación descartada tras commit, solo prueba");};}
