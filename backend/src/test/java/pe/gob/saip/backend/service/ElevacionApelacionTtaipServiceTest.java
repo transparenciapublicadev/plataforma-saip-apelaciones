@@ -21,11 +21,13 @@ import pe.gob.saip.backend.repository.ElevacionApelacionTtaipRepository;
 import pe.gob.saip.backend.util.DiasHabilesUtil;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -60,6 +62,23 @@ class ElevacionApelacionTtaipServiceTest {
     void fechaEfectivaNacional() {
         lenient().when(plazoCalculadorService.recepcionEfectiva(any(LocalDate.class), nullable(Long.class)))
                 .thenAnswer(inv -> DiasHabilesUtil.recepcionEfectiva(inv.getArgument(0)));
+    }
+
+    @Test
+    void listarPendientesPorEntidad_incluyeLaVencidaDeEsaEntidadYNoLaDeOtra() {
+        ElevacionApelacionTtaip vencida = crearElevacion(
+                ElevacionApelacionTtaip.EstadoElevacion.VENCIDA_NO_ELEVADA,
+                LocalDate.now().minusDays(3));
+        List<ElevacionApelacionTtaip.EstadoElevacion> remitibles = List.of(
+                ElevacionApelacionTtaip.EstadoElevacion.PENDIENTE,
+                ElevacionApelacionTtaip.EstadoElevacion.VENCIDA_NO_ELEVADA);
+        when(elevacionRepository.findByEntidadOrigen_IdEntidadAndEstadoElevacionInOrderByFechaLimiteElevacionAsc(
+                eq(7L), eq(remitibles))).thenReturn(List.of(vencida));
+
+        assertThat(service.listarPendientesPorEntidad(7L)).containsExactly(vencida);
+        assertThat(service.listarPendientesPorEntidad(8L)).isEmpty();
+        verify(elevacionRepository).findByEntidadOrigen_IdEntidadAndEstadoElevacionInOrderByFechaLimiteElevacionAsc(
+                eq(8L), eq(remitibles));
     }
 
     @Test

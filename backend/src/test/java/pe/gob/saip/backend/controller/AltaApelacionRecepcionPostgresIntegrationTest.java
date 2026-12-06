@@ -542,6 +542,41 @@ class AltaApelacionRecepcionPostgresIntegrationTest {
             Files.writeString(Path.of(dir,"openapi-alta-apelacion.json"),response.body());
             Files.writeString(Path.of(dir,"flyway-alta-apelacion.txt"),Arrays.toString(Arrays.stream(flyway.info().applied()).map(m->m.getVersion()+" "+m.getDescription()+" "+m.getChecksum()).toArray()));}
     }
+    @Test void listadoDeLaEntidadIncluyeLaElevacionVencidaYNoLaDeOtra() throws Exception {
+        long vencidaId = apelacionAnteEntidad(solicitud());
+        jdbc.update("update elevaciones_apelacion_ttaip set estado_elevacion='VENCIDA_NO_ELEVADA' where id_apelacion=?", vencidaId);
+        long pendienteId = apelacionAnteEntidad(solicitud());
+        Entidad otra = new Entidad();
+        otra.setNombre("Otra entidad sintética");
+        otra.setAcronimo("OTRA");
+        long otraId = entidades.saveAndFlush(otra).getId();
+        long solicitudAjena = json.readTree(mvc.perform(post("/api/solicitudes")
+                .header("Authorization", "Bearer " + token).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("ciudadanoId", ciudadanoId, "entidadId", otraId,
+                        "asunto", "Pedido sintético", "descripcion", "Contenido sintético",
+                        "consentimientoDatosPersonales", true, "canalNotificacion", "CORREO_ELECTRONICO",
+                        "formatoDigital", true))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("id").asLong();
+        long ajenaId = apelacionAnteEntidad(solicitudAjena);
+        jdbc.update("update elevaciones_apelacion_ttaip set estado_elevacion='VENCIDA_NO_ELEVADA' where id_apelacion=?", ajenaId);
+        String propia = funcionarioDe(entidadId, "lista-propia@example.invalid");
+        String ajena = funcionarioDe(otraId, "lista-ajena@example.invalid");
+
+        JsonNode deLaEntidad = listarPendientes(entidadId, propia);
+        assertThat(idsElevacion(deLaEntidad)).contains(vencidaId, pendienteId).doesNotContain(ajenaId);
+        assertThat(deLaEntidad.valueStream().filter(fila -> fila.path("apelacionId").asLong() == vencidaId)
+                .findFirst().orElseThrow().path("estadoElevacion").asString()).isEqualTo("VENCIDA_NO_ELEVADA");
+        JsonNode deLaOtra = listarPendientes(otraId, ajena);
+        assertThat(idsElevacion(deLaOtra)).contains(ajenaId).doesNotContain(vencidaId, pendienteId);
+    }
+    JsonNode listarPendientes(long entidad, String acceso) throws Exception {
+        return json.readTree(mvc.perform(get("/api/apelaciones/entidad/" + entidad + "/pendientes-elevacion")
+                .header("Authorization", "Bearer " + acceso))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    }
+    List<Long> idsElevacion(JsonNode lista) {
+        return lista.valueStream().map(fila -> fila.path("apelacionId").asLong()).toList();
+    }
     @Test void panelAceptaLaElevacionTardiaDel18DeDiciembreYCuentaDesdeLaLlegada() throws Exception {
         long solicitudId = solicitud();
         long apelacionId = apelacionAnteEntidad(solicitudId);

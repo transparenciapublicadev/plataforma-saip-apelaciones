@@ -106,9 +106,11 @@ public class ElevacionApelacionTtaipService {
     @Transactional(readOnly = true)
     public List<ElevacionApelacionTtaip> listarPendientesPorEntidad(Long entidadId) {
         return elevacionRepository
-                .findByEntidadOrigen_IdEntidadAndEstadoElevacionOrderByFechaLimiteElevacionAsc(
+                .findByEntidadOrigen_IdEntidadAndEstadoElevacionInOrderByFechaLimiteElevacionAsc(
                         entidadId,
-                        ElevacionApelacionTtaip.EstadoElevacion.PENDIENTE);
+                        List.of(
+                                ElevacionApelacionTtaip.EstadoElevacion.PENDIENTE,
+                                ElevacionApelacionTtaip.EstadoElevacion.VENCIDA_NO_ELEVADA));
     }
 
     @Transactional

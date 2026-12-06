@@ -5,6 +5,7 @@ import org.springframework.stereotype.Repository;
 import pe.gob.saip.backend.model.entity.ElevacionApelacionTtaip;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -13,9 +14,9 @@ public interface ElevacionApelacionTtaipRepository extends JpaRepository<Elevaci
 
     Optional<ElevacionApelacionTtaip> findByApelacion_IdApelacion(Long apelacionId);
 
-    List<ElevacionApelacionTtaip> findByEntidadOrigen_IdEntidadAndEstadoElevacionOrderByFechaLimiteElevacionAsc(
+    List<ElevacionApelacionTtaip> findByEntidadOrigen_IdEntidadAndEstadoElevacionInOrderByFechaLimiteElevacionAsc(
             Long entidadId,
-            ElevacionApelacionTtaip.EstadoElevacion estadoElevacion
+            Collection<ElevacionApelacionTtaip.EstadoElevacion> estados
     );
 
     List<ElevacionApelacionTtaip> findByEstadoElevacionAndFechaLimiteElevacionBefore(

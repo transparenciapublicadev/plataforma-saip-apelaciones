@@ -233,7 +233,7 @@ public class ApelacionRestController {
         return ResponseEntity.ok(ElevacionApelacionTtaipDTO.from(elevacionService.obtenerPorApelacion(id)));
     }
 
-    @Operation(summary = "Listar apelaciones pendientes de elevación por entidad")
+    @Operation(summary = "Listar apelaciones pendientes o vencidas que la entidad aún puede elevar")
     @GetMapping("/entidad/{entidadId}/pendientes-elevacion")
     public ResponseEntity<List<ElevacionApelacionTtaipDTO>> listarPendientesElevacion(@PathVariable Long entidadId) {
         autorizacionRecursosService.verificarEntidadInstitucional(entidadId);
