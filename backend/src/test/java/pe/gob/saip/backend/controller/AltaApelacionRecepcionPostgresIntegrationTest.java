@@ -542,6 +542,64 @@ class AltaApelacionRecepcionPostgresIntegrationTest {
             Files.writeString(Path.of(dir,"openapi-alta-apelacion.json"),response.body());
             Files.writeString(Path.of(dir,"flyway-alta-apelacion.txt"),Arrays.toString(Arrays.stream(flyway.info().applied()).map(m->m.getVersion()+" "+m.getDescription()+" "+m.getChecksum()).toArray()));}
     }
+    @Test void panelAceptaLaElevacionTardiaDel18DeDiciembreYCuentaDesdeLaLlegada() throws Exception {
+        long solicitudId = solicitud();
+        long apelacionId = apelacionAnteEntidad(solicitudId);
+        assertThat(jdbc.queryForObject(
+                "select fecha_limite_elevacion from elevaciones_apelacion_ttaip where id_apelacion=?",
+                LocalDate.class, apelacionId)).isEqualTo(LocalDate.of(2026, 12, 11));
+        String tokenEntidad = funcionarioDe(entidadId, "elevacion-tardia@example.invalid");
+        LocalDate llegada = LocalDate.of(2026, 12, 18);
+        enElDia(llegada, () -> elevar(apelacionId, tokenEntidad).andExpect(status().isOk()));
+        assertThat(jdbc.queryForObject(
+                "select estado_elevacion from elevaciones_apelacion_ttaip where id_apelacion=?",
+                String.class, apelacionId)).isEqualTo("ELEVADA");
+        assertThat(cuenta("expedientes_ttaip")).isEqualTo(1);
+        assertThat(fechaGuardada("fecha_elevacion_ttaip", apelacionId)).isEqualTo(llegada);
+        assertThat(jdbc.queryForObject(
+                "select fecha_limite_elevacion from elevaciones_apelacion_ttaip where id_apelacion=?",
+                LocalDate.class, apelacionId)).isEqualTo(LocalDate.of(2026, 12, 11));
+        assertThat(calendario.calcularFechaVencimiento(llegada, 1)).isEqualTo(LocalDate.of(2026, 12, 21));
+        enElDia(llegada, () -> {
+            var plazo = plazoEnPanel(solicitudId);
+            assertThat(plazo.path("fechaLimite").asString())
+                    .isEqualTo(calendario.calcularFechaVencimiento(llegada, 7).toString());
+            assertThat(plazo.path("diasRestantes").asInt()).isEqualTo(7);
+            assertThat(plazo.path("vencido").asBoolean()).isFalse();
+        });
+    }
+    @Test void elevarDesdeVencidaNoElevadaTambienAbreElExpediente() throws Exception {
+        long apelacionId = apelacionAnteEntidad(solicitud());
+        jdbc.update("update elevaciones_apelacion_ttaip set estado_elevacion='VENCIDA_NO_ELEVADA' where id_apelacion=?", apelacionId);
+        String acceso = funcionarioDe(entidadId, "elevacion-vencida@example.invalid");
+        enElDia(LocalDate.of(2026, 12, 18), () -> elevar(apelacionId, acceso).andExpect(status().isOk()));
+        assertThat(jdbc.queryForObject(
+                "select estado_elevacion from elevaciones_apelacion_ttaip where id_apelacion=?",
+                String.class, apelacionId)).isEqualTo("ELEVADA");
+        assertThat(cuenta("expedientes_ttaip")).isEqualTo(1);
+    }
+    @Test void elevarSoloLaAceptaElFuncionarioDeLaEntidad() throws Exception {
+        long apelacionId = apelacionAnteEntidad(solicitud());
+        String propia = funcionarioDe(entidadId, "entidad-propia@example.invalid");
+        Entidad otra = new Entidad();
+        otra.setNombre("Otra entidad sintética");
+        otra.setAcronimo("OTRA");
+        String ajena = funcionarioDe(entidades.saveAndFlush(otra).getId(), "entidad-ajena@example.invalid");
+        elevar(apelacionId, ajena).andExpect(status().isForbidden());
+        elevar(apelacionId, token).andExpect(status().isForbidden());
+        elevar(apelacionId, login("otra@example.invalid")).andExpect(status().isForbidden());
+
+        long omisionId = apelacionAnteEntidad(solicitud());
+        enElDia(LocalDate.of(2026, 12, 14), () -> comunicarOmision(omisionId));
+        enElDia(LocalDate.of(2026, 12, 18), () -> assertThat(
+                elevar(omisionId, propia).andExpect(status().isUnprocessableEntity())
+                        .andReturn().getResponse().getContentAsString()).contains("vía excepcional"));
+
+        long conExpediente = apelacionAnteEntidad(solicitud());
+        elevar(conExpediente, propia).andExpect(status().isOk());
+        assertThat(elevar(conExpediente, propia).andExpect(status().isUnprocessableEntity())
+                .andReturn().getResponse().getContentAsString()).contains("expediente");
+    }
     @Test void panelExcepcionalDel14DeDiciembreCuentaDesdeLaComunicacion() throws Exception {
         long solicitudId = solicitud();
         long apelacionId = apelacionAnteEntidad(solicitudId);
@@ -578,6 +636,23 @@ class AltaApelacionRecepcionPostgresIntegrationTest {
         datos.put("fechaPresentacionAnteEntidad", "2026-12-05");
         datos.put("referenciaCargoPresentacion", "Cargo sintético");
         return recibir(datos, archivo("original.txt")).path("apelacion").path("id").asLong();
+    }
+    String funcionarioDe(long entidad, String email) throws Exception {
+        var funcionario = new Funcionario();
+        funcionario.setEmail(email);
+        funcionario.setPassword(encoder.encode("Sintetico-2026!"));
+        funcionario.setNombreCompleto("Funcionario sintético");
+        funcionario.setTipoUsuario(Usuario.TipoUsuario.FUNCIONARIO);
+        funcionario.setEntidad(entidades.findById(entidad).orElseThrow());
+        funcionarios.saveAndFlush(funcionario);
+        return login(email);
+    }
+    ResultActions elevar(long apelacionId, String acceso) throws Exception {
+        return mvc.perform(post("/api/apelaciones/" + apelacionId + "/elevacion/elevar")
+                .header("Authorization", "Bearer " + acceso).contentType("application/json")
+                .content(json.writeValueAsString(Map.of(
+                        "responsableEntidad", "Funcionario sintético",
+                        "referenciaExpedienteElevado", "Remisión sintética"))));
     }
     void comunicarOmision(long apelacionId) throws Exception {
         mvc.perform(post("/api/apelaciones/" + apelacionId + "/elevacion/comunicacion-ciudadana")

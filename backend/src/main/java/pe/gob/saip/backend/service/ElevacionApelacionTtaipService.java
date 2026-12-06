@@ -114,23 +114,21 @@ public class ElevacionApelacionTtaipService {
     @Transactional
     public Apelacion elevar(Long apelacionId, ElevarApelacionTtaipRequest request) {
         ElevacionApelacionTtaip elevacion = buscarPorApelacion(apelacionId);
-        validarPendiente(elevacion);
-        if (LocalDate.now().isAfter(elevacion.getFechaLimiteElevacion())) {
-            marcarVencida(elevacion);
-            throw new IllegalArgumentException(
-                    "El plazo de 2 días hábiles para elevar la apelación venció el "
-                            + elevacion.getFechaLimiteElevacion());
-        }
-
+        validarPuedeRemitir(elevacion);
+        boolean fueraDePlazo = LocalDate.now().isAfter(elevacion.getFechaLimiteElevacion());
+        String referencia = request.referenciaExpedienteElevado().trim();
         elevacion.setEstadoElevacion(ElevacionApelacionTtaip.EstadoElevacion.ELEVADA);
         elevacion.setFechaElevacionTtaip(LocalDateTime.now());
         elevacion.setResponsableEntidad(request.responsableEntidad().trim());
-        elevacion.setReferenciaExpedienteElevado(request.referenciaExpedienteElevado().trim());
+        elevacion.setReferenciaExpedienteElevado(referencia);
         elevacion.setObservacion(combinarObservacion(elevacion.getObservacion(), request.observacion()));
         elevacion.setTrazabilidad(agregarTraza(
                 elevacion.getTrazabilidad(),
-                "Entidad elevó apelación al TTAIP dentro del plazo legal. Referencia: "
-                        + request.referenciaExpedienteElevado().trim() + "."));
+                (fueraDePlazo
+                        ? "Entidad remitió la apelación al TTAIP después del límite "
+                                + elevacion.getFechaLimiteElevacion()
+                        : "Entidad remitió la apelación al TTAIP")
+                        + ". Referencia: " + referencia + "."));
         elevacionRepository.save(elevacion);
 
         Apelacion apelacion = elevacion.getApelacion();
@@ -202,9 +200,22 @@ public class ElevacionApelacionTtaipService {
                         "Elevación no encontrada para la apelación ID: " + apelacionId));
     }
 
-    private void validarPendiente(ElevacionApelacionTtaip elevacion) {
-        if (elevacion.getEstadoElevacion() != ElevacionApelacionTtaip.EstadoElevacion.PENDIENTE) {
-            throw new IllegalArgumentException("La elevación ya no está pendiente de remisión al TTAIP");
+    private void validarPuedeRemitir(ElevacionApelacionTtaip elevacion) {
+        ElevacionApelacionTtaip.EstadoElevacion estado = elevacion.getEstadoElevacion();
+        if (estado == ElevacionApelacionTtaip.EstadoElevacion.COMUNICADA_POR_CIUDADANO
+                || estado == ElevacionApelacionTtaip.EstadoElevacion.ADMITIDA_EXCEPCIONALMENTE
+                || elevacion.getFechaComunicacionCiudadano() != null) {
+            throw new IllegalArgumentException(
+                    "La apelación ya va por la vía excepcional y su estado no admite elevación de la entidad");
+        }
+        Long apelacionId = elevacion.getApelacion() == null ? null : elevacion.getApelacion().getId();
+        if (expedienteTtaipService.existeParaApelacion(apelacionId)) {
+            throw new IllegalArgumentException(
+                    "El estado de la apelación ya cuenta con expediente TTAIP y no admite otra elevación");
+        }
+        if (estado != ElevacionApelacionTtaip.EstadoElevacion.PENDIENTE
+                && estado != ElevacionApelacionTtaip.EstadoElevacion.VENCIDA_NO_ELEVADA) {
+            throw new IllegalArgumentException("El estado de la elevación no admite remisión al TTAIP");
         }
     }
 

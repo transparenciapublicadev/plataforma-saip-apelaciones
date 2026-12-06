@@ -102,6 +102,10 @@ public class ExpedienteTtaipService {
                 .orElseGet(() -> crearExpediente(apelacion));
     }
 
+    public boolean existeParaApelacion(Long apelacionId) {
+        return apelacionId != null && expedienteRepository.findByApelacion_IdApelacion(apelacionId).isPresent();
+    }
+
     @Transactional
     public Resolucion prepararResolucion(Resolucion resolucion) {
         ExpedienteTtaip expediente = obtenerOCrearParaApelacion(resolucion.getApelacion());
@@ -926,7 +930,7 @@ public class ExpedienteTtaipService {
                 : "apelación vinculada a SAIP interna";
         String detalleIngreso = apelacion.getElevacion() != null
                 ? switch (apelacion.getElevacion().getEstadoElevacion()) {
-                    case ELEVADA -> "elevada por entidad dentro del plazo legal";
+                    case ELEVADA -> "elevada por la entidad";
                     case ADMITIDA_EXCEPCIONALMENTE -> "admitida excepcionalmente por omisión acreditada de elevación";
                     default -> "ingreso directo al TTAIP";
                 }

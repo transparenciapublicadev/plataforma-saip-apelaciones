@@ -24,9 +24,11 @@ import java.time.LocalDate;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -135,6 +137,68 @@ class ElevacionApelacionTtaipServiceTest {
         assertThat(elevacion.getEstadoElevacion()).isEqualTo(ElevacionApelacionTtaip.EstadoElevacion.ELEVADA);
         assertThat(elevacion.getFechaElevacionTtaip()).isNotNull();
         verify(expedienteTtaipService).obtenerOCrearParaApelacion(apelacion);
+    }
+
+    @Test
+    void elevar_despuesDelLimite_abreExpedienteSinBorrarElLimite() {
+        LocalDate limite = LocalDate.now().minusDays(3);
+        ElevacionApelacionTtaip elevacion = crearElevacion(
+                ElevacionApelacionTtaip.EstadoElevacion.PENDIENTE, limite);
+        when(elevacionRepository.findByApelacion_IdApelacion(30L)).thenReturn(Optional.of(elevacion));
+        when(elevacionRepository.save(elevacion)).thenReturn(elevacion);
+        when(apelacionService.save(elevacion.getApelacion())).thenReturn(elevacion.getApelacion());
+
+        Apelacion apelacion = service.elevar(30L, new ElevarApelacionTtaipRequest(
+                "Funcionario de Transparencia", "expediente-elevado-030.pdf", null));
+
+        assertThat(apelacion.getEstado()).isEqualTo(Apelacion.EstadoApelacion.EN_CALIFICACION_1);
+        assertThat(elevacion.getEstadoElevacion()).isEqualTo(ElevacionApelacionTtaip.EstadoElevacion.ELEVADA);
+        assertThat(elevacion.getFechaLimiteElevacion()).isEqualTo(limite);
+        assertThat(elevacion.getTrazabilidad()).contains("después del límite " + limite);
+        verify(expedienteTtaipService).obtenerOCrearParaApelacion(apelacion);
+    }
+
+    @Test
+    void elevar_desdeVencidaNoElevada_abreExpediente() {
+        ElevacionApelacionTtaip elevacion = crearElevacion(
+                ElevacionApelacionTtaip.EstadoElevacion.VENCIDA_NO_ELEVADA, LocalDate.now().minusDays(1));
+        when(elevacionRepository.findByApelacion_IdApelacion(30L)).thenReturn(Optional.of(elevacion));
+        when(elevacionRepository.save(elevacion)).thenReturn(elevacion);
+        when(apelacionService.save(elevacion.getApelacion())).thenReturn(elevacion.getApelacion());
+
+        service.elevar(30L, new ElevarApelacionTtaipRequest(
+                "Funcionario de Transparencia", "expediente-elevado-030.pdf", null));
+
+        assertThat(elevacion.getEstadoElevacion()).isEqualTo(ElevacionApelacionTtaip.EstadoElevacion.ELEVADA);
+        verify(expedienteTtaipService).obtenerOCrearParaApelacion(elevacion.getApelacion());
+    }
+
+    @Test
+    void elevar_conComunicacionOAdmisionExcepcional_rechazaSinAbrirExpediente() {
+        ElevacionApelacionTtaip elevacion = crearElevacion(
+                ElevacionApelacionTtaip.EstadoElevacion.COMUNICADA_POR_CIUDADANO, LocalDate.now().minusDays(1));
+        elevacion.setFechaComunicacionCiudadano(java.time.LocalDateTime.now().minusDays(1));
+        when(elevacionRepository.findByApelacion_IdApelacion(30L)).thenReturn(Optional.of(elevacion));
+
+        assertThatThrownBy(() -> service.elevar(30L, new ElevarApelacionTtaipRequest(
+                "Funcionario de Transparencia", "expediente-elevado-030.pdf", null)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("vía excepcional");
+        verify(expedienteTtaipService, never()).obtenerOCrearParaApelacion(any());
+    }
+
+    @Test
+    void elevar_conExpedienteExistente_rechazaSinAbrirOtro() {
+        ElevacionApelacionTtaip elevacion = crearElevacion(
+                ElevacionApelacionTtaip.EstadoElevacion.PENDIENTE, LocalDate.now().plusDays(1));
+        when(elevacionRepository.findByApelacion_IdApelacion(30L)).thenReturn(Optional.of(elevacion));
+        when(expedienteTtaipService.existeParaApelacion(30L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.elevar(30L, new ElevarApelacionTtaipRequest(
+                "Funcionario de Transparencia", "expediente-elevado-030.pdf", null)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("expediente");
+        verify(expedienteTtaipService, never()).obtenerOCrearParaApelacion(any());
     }
 
     @Test
