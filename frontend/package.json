@@ -57,6 +57,7 @@
     "@tailwindcss/postcss": "^4.1.12",
     "@types/express": "^5.0.1",
     "@types/node": "^20.17.19",
+    "allure-vitest": "3.15.0",
     "jsdom": "^27.1.0",
     "openapi-typescript": "^7.8.0",
     "postcss": "^8.5.3",

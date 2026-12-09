@@ -1,0 +1,11 @@
+{
+  "name": "yaiku",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "evidencia": "node scripts/evidencia.mjs"
+  },
+  "devDependencies": {
+    "allure": "3.33.0"
+  }
+}
