@@ -288,7 +288,8 @@ public class PanelConsultaRepository {
         Map<String,Long> counts = new LinkedHashMap<>();
         for (PlazoAbierto fila : filas) {
             if (fila.limite().isBefore(hoy)) continue;
-            int dias = DiasHabilesUtil.diasHabilesVigentes(fila.inicio(), fila.limite(), hoy);
+            LocalDate inicio = DiasHabilesUtil.recepcionEfectiva(fila.inicio());
+            int dias = DiasHabilesUtil.diasHabilesVigentes(inicio, fila.limite(), hoy);
             counts.merge(String.valueOf(dias), fila.total(), Long::sum);
         }
         return Map.copyOf(counts);

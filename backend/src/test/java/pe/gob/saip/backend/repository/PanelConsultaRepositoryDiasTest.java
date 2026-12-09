@@ -1,7 +1,10 @@
 package pe.gob.saip.backend.repository;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import pe.gob.saip.backend.repository.PanelConsultaRepository.PlazoAbierto;
+import pe.gob.saip.backend.util.DiasHabilesUtil;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -31,5 +34,21 @@ class PanelConsultaRepositoryDiasTest {
         assertThat(PanelConsultaRepository.contarDiasRestantes(List.of(
             new PlazoAbierto(presentacion, limite, 2),
             new PlazoAbierto(hoy, limite, 3)), hoy)).containsExactlyEntriesOf(Map.of("10", 2L, "9", 3L));
+    }
+
+    @ParameterizedTest(name = "inicio no hábil {0}: cuenta 10 días desde su fecha efectiva")
+    @ValueSource(strings = {"2026-12-05", "2026-12-06", "2026-12-09"})
+    void inicioEnSabadoDomingoOFeriadoParteDeLaFechaEfectiva(String inicioTexto) {
+        LocalDate inicio = LocalDate.parse(inicioTexto);
+        LocalDate efectiva = DiasHabilesUtil.recepcionEfectiva(inicio);
+        LocalDate limite = DiasHabilesUtil.sumarDiasHabiles(efectiva, 10);
+
+        assertThat(PanelConsultaRepository.contarDiasRestantes(
+                List.of(new PlazoAbierto(inicio, limite, 2)), inicio))
+                .containsExactlyEntriesOf(Map.of("10", 2L));
+
+        assertThat(PanelConsultaRepository.contarDiasRestantes(
+                List.of(new PlazoAbierto(inicio, limite, 2)), efectiva))
+                .containsExactlyEntriesOf(Map.of("10", 2L));
     }
 }
