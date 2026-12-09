@@ -1,9 +1,12 @@
 package pe.gob.saip.backend.security;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -32,13 +35,15 @@ public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
     private final JsonMapper jsonMapper;
+    private final Environment environment;
 
     @Value("${app.cors.allowed-origin-patterns:http://localhost:4200,http://localhost:4201,http://localhost:4300,http://localhost:5173,http://127.0.0.1:4200,http://127.0.0.1:4201,http://127.0.0.1:4300,http://127.0.0.1:5173,https://web.postman.co,https://*.postman.com,https://*.postman.co}")
     private List<String> allowedOriginPatterns;
 
-    public SecurityConfig(JwtAuthFilter jwtAuthFilter, JsonMapper jsonMapper) {
+    public SecurityConfig(JwtAuthFilter jwtAuthFilter, JsonMapper jsonMapper, Environment environment) {
         this.jwtAuthFilter = jwtAuthFilter;
         this.jsonMapper = jsonMapper;
+        this.environment = environment;
     }
 
     @Bean
@@ -55,26 +60,39 @@ public class SecurityConfig {
                 .anonymous(anonymous -> anonymous.disable())
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(ex -> ex
-                        .authenticationEntryPoint((request, response, authException) -> writeProblem(response,
-                                ApiProblemDetails.create(
-                                        HttpStatus.UNAUTHORIZED,
-                                        "Unauthorized",
-                                        "Token faltante, inválido o expirado.",
-                                        request.getRequestURI())))
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            if (rutaE2eCerrada(request)) {
+                                writeProblem(response, ApiProblemDetails.create(
+                                        HttpStatus.FORBIDDEN,
+                                        "Forbidden",
+                                        "Esta operación no está disponible.",
+                                        request.getRequestURI()));
+                                return;
+                            }
+                            writeProblem(response, ApiProblemDetails.create(
+                                    HttpStatus.UNAUTHORIZED,
+                                    "Unauthorized",
+                                    "Token faltante, inválido o expirado.",
+                                    request.getRequestURI()));
+                        })
                         .accessDeniedHandler((request, response, accessDeniedException) -> writeProblem(response,
                                 ApiProblemDetails.create(
                                         HttpStatus.FORBIDDEN,
                                         "Forbidden",
                                         "El usuario autenticado no tiene permisos para ejecutar esta operación.",
                                         request.getRequestURI()))))
-                .authorizeHttpRequests(auth -> auth
-
-                        .requestMatchers(
+                .authorizeHttpRequests(auth -> {
+                        auth.requestMatchers(
                                 "/api/auth/login",
                                 "/api/auth/registro",
                                 "/api/auth/verificar-email",
-                                "/api/auth/verificar-dni").permitAll()
-                        .requestMatchers("/api/auth/**").authenticated()
+                                "/api/auth/verificar-dni").permitAll();
+                        if (environment.acceptsProfiles(Profiles.of("e2e"))) {
+                            auth.requestMatchers("/api/e2e/**").permitAll();
+                        } else {
+                            auth.requestMatchers("/api/e2e/**").denyAll();
+                        }
+                        auth.requestMatchers("/api/auth/**").authenticated()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers(HttpMethod.GET, resourceMatchers("/api/public")).permitAll()
@@ -199,8 +217,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, resourceMatchers("/api/calendario")).hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.DELETE, resourceMatchers("/api/v1/calendario")).hasRole("ADMINISTRADOR")
 
-                        .anyRequest().authenticated()
-                )
+                        .anyRequest().authenticated();
+                })
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
@@ -239,6 +257,14 @@ public class SecurityConfig {
 
     private static String[] resourceMatchers(String basePath) {
         return new String[]{basePath, basePath + "/**"};
+    }
+
+    private boolean rutaE2eCerrada(HttpServletRequest request) {
+        if (environment.acceptsProfiles(Profiles.of("e2e"))) {
+            return false;
+        }
+        String ruta = request.getRequestURI();
+        return ruta != null && ruta.startsWith("/api/e2e/");
     }
 
     private void writeProblem(HttpServletResponse response, ProblemDetail problem) throws IOException {
