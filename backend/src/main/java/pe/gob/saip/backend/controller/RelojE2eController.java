@@ -7,11 +7,13 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -20,6 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import pe.gob.saip.backend.config.ClockConfig;
 import pe.gob.saip.backend.config.RelojAjustable;
+import pe.gob.saip.backend.scheduler.PlazoAlertaScheduler;
+import pe.gob.saip.backend.service.CumplimientoDocumentalTtaipService;
 
 @Profile("e2e")
 @RestController
@@ -30,13 +34,25 @@ public class RelojE2eController {
 
     private final RelojAjustable reloj;
     private final String token;
+    private final PlazoAlertaScheduler plazoAlertaScheduler;
+    private final CumplimientoDocumentalTtaipService cumplimientoDocumentalTtaipService;
 
-    public RelojE2eController(Clock clock, @Value("${app.e2e.token}") String token) {
+    RelojE2eController(Clock clock, String token) {
+        this(clock, token, null, null);
+    }
+
+    @Autowired
+    public RelojE2eController(Clock clock,
+                              @Value("${app.e2e.token}") String token,
+                              PlazoAlertaScheduler plazoAlertaScheduler,
+                              CumplimientoDocumentalTtaipService cumplimientoDocumentalTtaipService) {
         if (!(clock instanceof RelojAjustable ajustable)) {
             throw new IllegalStateException("El perfil e2e requiere RelojAjustable");
         }
         this.reloj = ajustable;
         this.token = token;
+        this.plazoAlertaScheduler = plazoAlertaScheduler;
+        this.cumplimientoDocumentalTtaipService = cumplimientoDocumentalTtaipService;
     }
 
     @GetMapping
@@ -70,6 +86,52 @@ public class RelojE2eController {
         return estado();
     }
 
+    @PostMapping("/vencimientos")
+    public Map<String, Object> ejecutarVencimientos(@RequestHeader(ENCABEZADO) String presentado,
+                                                    @RequestBody(required = false) VencimientosRequest cuerpo) {
+        exigir(presentado);
+        String proceso = cuerpo == null || cuerpo.proceso() == null ? "" : cuerpo.proceso().trim();
+        if (proceso.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El proceso de vencimiento es obligatorio");
+        }
+        LocalDate fecha = LocalDate.now(reloj);
+        return switch (proceso) {
+            case "auditoria_plazos_saip" -> {
+                if (plazoAlertaScheduler == null) {
+                    throw new IllegalStateException("PlazoAlertaScheduler no disponible");
+                }
+                plazoAlertaScheduler.procesarAuditoriaDePlazos();
+                yield Map.of(
+                        "proceso", proceso,
+                        "fecha", fecha.toString(),
+                        "zona", ClockConfig.ZONA_LIMA.getId());
+            }
+            case "subsanaciones_vencidas" -> {
+                if (plazoAlertaScheduler == null) {
+                    throw new IllegalStateException("PlazoAlertaScheduler no disponible");
+                }
+                plazoAlertaScheduler.procesarSubsanacionesVencidasDiarias();
+                yield Map.of(
+                        "proceso", proceso,
+                        "fecha", fecha.toString(),
+                        "zona", ClockConfig.ZONA_LIMA.getId());
+            }
+            case "cumplimiento_documental" -> {
+                if (cumplimientoDocumentalTtaipService == null) {
+                    throw new IllegalStateException("CumplimientoDocumentalTtaipService no disponible");
+                }
+                int vencidos = cumplimientoDocumentalTtaipService.procesarVencidos();
+                yield Map.of(
+                        "proceso", proceso,
+                        "vencidos", vencidos,
+                        "fecha", fecha.toString(),
+                        "zona", ClockConfig.ZONA_LIMA.getId());
+            }
+            default -> throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Proceso de vencimiento no permitido: " + proceso);
+        };
+    }
+
     private Map<String, Object> estado() {
         return Map.of(
                 "fijado", reloj.estaFijado(),
@@ -86,5 +148,8 @@ public class RelojE2eController {
     }
 
     public record FechaRelojRequest(String fecha, String hora) {
+    }
+
+    public record VencimientosRequest(String proceso) {
     }
 }

@@ -2,6 +2,7 @@ package pe.gob.saip.backend.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import java.time.Clock;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -22,6 +24,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
+import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -70,6 +73,11 @@ class SoporteE2eNoEstaEnProduccionTest {
         void elRelojEsElDelSistemaEnLima() {
             comprobarRelojDeSistema(contexto);
         }
+
+        @Test
+        void enProdLasTareasProgramadasSiguenActivas() {
+            assertThat(contexto.getBeansOfType(ScheduledAnnotationBeanPostProcessor.class)).isNotEmpty();
+        }
     }
 
     @Nested
@@ -106,6 +114,11 @@ class SoporteE2eNoEstaEnProduccionTest {
         void elRelojEsElDelSistemaEnLima() {
             comprobarRelojDeSistema(contexto);
         }
+
+        @Test
+        void enStagingLasTareasProgramadasSiguenActivas() {
+            assertThat(contexto.getBeansOfType(ScheduledAnnotationBeanPostProcessor.class)).isNotEmpty();
+        }
     }
 
     @Test
@@ -129,6 +142,25 @@ class SoporteE2eNoEstaEnProduccionTest {
                 .run(contexto -> {
                     assertThat(contexto).hasSingleBean(Clock.class);
                     assertThat(contexto.getBean(Clock.class)).isInstanceOf(RelojAjustable.class);
+                });
+    }
+
+    @Test
+    void fueraDeE2eEnPerfilPorDefectoLasTareasProgramadasEstanActivas() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(SchedulingConfig.class)
+                .run(contexto -> assertThat(contexto).hasSingleBean(ScheduledAnnotationBeanPostProcessor.class));
+    }
+
+    @Test
+    void enE2eLasTareasProgramadasQuedanDesactivadasPorConfiguracion() {
+        new ApplicationContextRunner()
+                .withInitializer(contexto -> contexto.getEnvironment().setActiveProfiles("e2e"))
+                .withInitializer(new ConfigDataApplicationContextInitializer())
+                .withUserConfiguration(SchedulingConfig.class)
+                .run(contexto -> {
+                    assertThat(contexto.getEnvironment().getProperty("app.scheduling.enabled")).isEqualTo("false");
+                    assertThat(contexto).doesNotHaveBean(ScheduledAnnotationBeanPostProcessor.class);
                 });
     }
 
@@ -175,7 +207,13 @@ class SoporteE2eNoEstaEnProduccionTest {
                         .content("{\"fecha\":\"2026-12-18\"}"))
                 .andReturn();
 
+        MvcResult vencimientos = mvc.perform(post("/api/e2e/reloj/vencimientos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"proceso\":\"auditoria_plazos_saip\"}"))
+                .andReturn();
+
         assertThat(resultado.getResponse().getStatus()).isEqualTo(403);
+        assertThat(vencimientos.getResponse().getStatus()).isEqualTo(403);
         assertThat(contexto.getBeansOfType(RelojE2eController.class)).isEmpty();
         assertThat(contexto.getBeansOfType(RelojAjustable.class)).isEmpty();
     }
