@@ -4,6 +4,8 @@ import java.io.*;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.*;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -36,14 +38,15 @@ public class AltaApelacionRecepcionService {
     private final EntityManager em;
     private final Validator validator;
     private final long maxFileSize;
+    private final Clock clock;
 
     public AltaApelacionRecepcionService(AltaApelacionRecepcionRepository recepciones,ApelacionService apelaciones,
             SolicitudService solicitudes,ElevacionApelacionTtaipService elevaciones,ExpedienteTtaipService expedientes,
             AutorizacionRecursosService autorizacion,DocumentoService documentos,CiudadanoRepository ciudadanos,
-            EntityManager em,Validator validator,StorageProperties properties) {
+            EntityManager em,Validator validator,StorageProperties properties,Clock clock) {
         this.recepciones=recepciones;this.apelaciones=apelaciones;this.solicitudes=solicitudes;this.elevaciones=elevaciones;
         this.expedientes=expedientes;this.autorizacion=autorizacion;this.documentos=documentos;this.ciudadanos=ciudadanos;
-        this.em=em;this.validator=validator;this.maxFileSize=properties.getMaxFileSize();
+        this.em=em;this.validator=validator;this.maxFileSize=properties.getMaxFileSize();this.clock=clock;
     }
 
     @Transactional
@@ -68,7 +71,7 @@ public class AltaApelacionRecepcionService {
             if(solicitud.getRespuesta()!=null && solicitud.getRespuesta().getTipoRespuesta()!=Respuesta.TipoRespuesta.SILENCIO_ADMINISTRATIVO
                     && manifest.stream().noneMatch(d->"RESPUESTA_ENTIDAD".equals(d.tipo())))
                 throw new IllegalArgumentException("Adjunte la respuesta de la entidad o seleccione su antecedente");
-            PlazoApelacionAmpliacion.validar(solicitud, java.time.LocalDate.now(ZONA_LIMA));
+            PlazoApelacionAmpliacion.validar(solicitud, LocalDate.now(clock.withZone(ZONA_LIMA)));
         }
         for(Archivo archivo:manifest) if(archivo.origenId()!=null) verificarOrigen(archivo,solicitud);
         Apelacion apelacion;

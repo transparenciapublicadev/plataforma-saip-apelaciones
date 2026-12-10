@@ -18,16 +18,14 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
-import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.reset;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -44,6 +42,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.*;
 import org.springframework.test.web.servlet.*;
+import pe.gob.saip.backend.config.ClockConfig;
+import pe.gob.saip.backend.config.RelojAjustable;
 import pe.gob.saip.backend.model.entity.*;
 import pe.gob.saip.backend.repository.*;
 import pe.gob.saip.backend.service.PlazoCalculadorService;
@@ -73,7 +73,8 @@ class AltaApelacionRecepcionPostgresIntegrationTest {
     @Autowired DocumentoRepository documentos;
     @Autowired FuncionarioRepository funcionarios;
     @Autowired Flyway flyway;
-    @MockitoSpyBean PlazoCalculadorService calendario;
+    @Autowired PlazoCalculadorService calendario;
+    @Autowired RelojAjustable reloj;
     @Autowired PlatformTransactionManager manager;
     @LocalServerPort int port;
     long ciudadanoId, entidadId;
@@ -87,6 +88,7 @@ class AltaApelacionRecepcionPostgresIntegrationTest {
         r.add("spring.datasource.password",()->""); r.add("app.storage.local.base-path",()->LOCAL.toString());
     }
     static Path temporal() {try{return Files.createTempDirectory("yaiku-alta-apelacion-");}catch(Exception e){throw new IllegalStateException(e);}}
+    @AfterEach void soltarReloj() { reloj.soltar(); }
     @BeforeEach void preparar() throws Exception {
         jdbc.execute("TRUNCATE usuarios, entidades RESTART IDENTITY CASCADE");
         try(var p=Files.walk(LOCAL)){for(Path f:p.filter(Files::isRegularFile).toList())Files.delete(f);}
@@ -245,7 +247,7 @@ class AltaApelacionRecepcionPostgresIntegrationTest {
         long solicitudId = solicitud();
         var datos = vinculada(UUID.randomUUID().toString(), solicitudId);
         datos.put("modalidad", "ANTE_ENTIDAD");
-        datos.put("fechaPresentacionAnteEntidad", calendario.hoy().toString());
+        datos.put("fechaPresentacionAnteEntidad", "2026-12-05");
         datos.put("referenciaCargoPresentacion", "Cargo sintético");
         long apelacionId = recibir(datos, archivo("original.txt")).path("apelacion").path("id").asLong();
         var funcionario = new Funcionario();
@@ -265,14 +267,16 @@ class AltaApelacionRecepcionPostgresIntegrationTest {
         LocalDate efectiva = calendario.recepcionEfectiva(llegada, entidadId);
         assertThat(efectiva).isEqualTo(LocalDate.of(2026, 12, 7));
         assertThat(calendario.calcularFechaVencimiento(efectiva, 1)).isEqualTo(LocalDate.of(2026, 12, 10));
-        var plazo = plazoEnPanel(solicitudId);
-        assertThat(plazo.path("fechaLimite").asString()).isEqualTo("2026-12-18");
         assertThat(jdbc.queryForObject(
                 "select cast(fecha_elevacion_ttaip as date) from elevaciones_apelacion_ttaip where id_apelacion=?",
                 LocalDate.class, apelacionId)).isEqualTo(llegada);
-        if (!calendario.hoy().isAfter(efectiva)) {
-            assertThat(plazo.path("diasRestantes").asInt()).isEqualTo(7);
-            assertThat(plazo.path("vencido").asBoolean()).isFalse();
+        for (LocalDate fechaConsulta : List.of(llegada, efectiva)) {
+            conRelojFijo(fechaConsulta, () -> {
+                var plazo = plazoEnPanel(solicitudId);
+                assertThat(plazo.path("fechaLimite").asString()).isEqualTo("2026-12-18");
+                assertThat(plazo.path("diasRestantes").asInt()).isEqualTo(7);
+                assertThat(plazo.path("vencido").asBoolean()).isFalse();
+            });
         }
     }
     @Test void panelDirectaDelSabado5DeDiciembreUsaLaFechaEfectiva() throws Exception {
@@ -285,13 +289,15 @@ class AltaApelacionRecepcionPostgresIntegrationTest {
         LocalDate efectiva = calendario.recepcionEfectiva(presentada, entidadId);
         assertThat(efectiva).isEqualTo(LocalDate.of(2026, 12, 7));
         assertThat(calendario.calcularFechaVencimiento(efectiva, 1)).isEqualTo(LocalDate.of(2026, 12, 10));
-        var plazo = plazoEnPanel(solicitudId);
-        assertThat(plazo.path("fechaLimite").asString()).isEqualTo("2026-12-18");
-        assertThat(plazo.path("fechaLimite").asString())
-                .isEqualTo(calendario.calcularFechaVencimiento(efectiva, 7).toString());
-        if (!calendario.hoy().isAfter(efectiva)) {
-            assertThat(plazo.path("diasRestantes").asInt()).isEqualTo(7);
-            assertThat(plazo.path("vencido").asBoolean()).isFalse();
+        for (LocalDate fechaConsulta : List.of(presentada, efectiva)) {
+            conRelojFijo(fechaConsulta, () -> {
+                var plazo = plazoEnPanel(solicitudId);
+                assertThat(plazo.path("fechaLimite").asString()).isEqualTo("2026-12-18");
+                assertThat(plazo.path("fechaLimite").asString())
+                        .isEqualTo(calendario.calcularFechaVencimiento(efectiva, 7).toString());
+                assertThat(plazo.path("diasRestantes").asInt()).isEqualTo(7);
+                assertThat(plazo.path("vencido").asBoolean()).isFalse();
+            });
         }
     }
     JsonNode antecedente(long source)throws Exception {
@@ -715,24 +721,34 @@ class AltaApelacionRecepcionPostgresIntegrationTest {
                 "select cast(" + columna + " at time zone 'America/Lima' as date) from elevaciones_apelacion_ttaip where id_apelacion=?",
                 LocalDate.class, apelacionId);
     }
+    void conRelojFijo(LocalDate dia, Accion accion) throws Exception {
+        reloj.fijar(dia);
+        try {
+            accion.ejecutar();
+        } finally {
+            reloj.soltar();
+        }
+    }
     void enElDia(LocalDate dia, Accion accion) throws Exception {
         LocalDateTime momento = dia.atTime(12, 0);
-        doReturn(dia).when(calendario).hoy();
+        reloj.fijar(dia);
         try (var fechas = mockStatic(LocalDate.class, CALLS_REAL_METHODS);
              var tiempos = mockStatic(LocalDateTime.class, CALLS_REAL_METHODS)) {
             fechas.when(LocalDate::now).thenReturn(dia);
             fechas.when(() -> LocalDate.now(any(ZoneId.class))).thenReturn(dia);
             tiempos.when(LocalDateTime::now).thenReturn(momento);
             tiempos.when(() -> LocalDateTime.now(any(ZoneId.class))).thenReturn(momento);
-            tiempos.when(() -> LocalDateTime.now(any(Clock.class))).thenReturn(momento);
             accion.ejecutar();
         } finally {
-            reset(calendario);
+            reloj.soltar();
         }
     }
     @FunctionalInterface interface Accion { void ejecutar() throws Exception; }
 
     @TestConfiguration static class DescartarConfirmacion {
+        @Bean @Primary RelojAjustable relojDePruebaIntegracion() {
+            return new RelojAjustable(Clock.system(ClockConfig.ZONA_LIMA));
+        }
         @Bean Filter descartarAltaApelacion(){return (request,response,chain)->{chain.doFilter(request,response);
             if("true".equals(((HttpServletRequest)request).getHeader("X-Sintetico-Descartar")))throw new IOException("Confirmación descartada tras commit, solo prueba");};}
     }
