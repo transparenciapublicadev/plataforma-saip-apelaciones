@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const raiz = path.resolve(import.meta.dirname, '..');
 const selloRuta = path.join(raiz, 'e2e', 'evidencia', 'sello.json');
@@ -13,42 +14,140 @@ const directoriosAllure = [
   path.join(raiz, 'frontend', 'allure-results')
 ];
 const salida = path.join(raiz, 'docs', 'evidencia');
+const AZURE_PG_RG_DEFECTO = 'rg-yaiku';
+const AZURE_PG_NOMBRE_DEFECTO = 'yaiku-pg';
+const NOMBRE_AZURE_VALIDO = /^[a-zA-Z0-9._-]+$/;
 
-const sello = leerJson(selloRuta);
-const fecha = typeof sello?.fecha === 'string' && sello.fecha.trim() !== ''
-  ? sello.fecha.trim()
-  : 'pendiente de sello de corrida';
-const navegadores = Array.isArray(sello?.navegadores) && sello.navegadores.length > 0
-  ? sello.navegadores.map(String)
-  : ['pendiente de corrida'];
-const git = typeof sello?.git === 'string' && sello.git.trim() !== ''
-  ? sello.git.trim()
-  : revisionGit();
+export function generarInforme() {
+  const sello = leerJson(selloRuta);
+  const fecha = typeof sello?.fecha === 'string' && sello.fecha.trim() !== ''
+    ? sello.fecha.trim()
+    : 'pendiente de sello de corrida';
+  const navegadores = Array.isArray(sello?.navegadores) && sello.navegadores.length > 0
+    ? sello.navegadores.map(String)
+    : ['pendiente de corrida'];
+  const git = typeof sello?.git === 'string' && sello.git.trim() !== ''
+    ? sello.git.trim()
+    : revisionGit();
 
-const resultados = leerAllure(directoriosAllure);
-const requisitos = leerJson(requisitosRuta);
-const surefire = leerSurefire(path.join(raiz, 'backend', 'target', 'surefire-reports'));
-const cobertura = leerJacoco(path.join(raiz, 'backend', 'target', 'site', 'jacoco', 'jacoco.xml'));
-const tiempos = leerTiempos(tiemposRuta);
-const tareas = leerJson(tareasRuta);
-const funcional = unirRequisitos(requisitos, resultados);
+  const resultados = leerAllure(directoriosAllure);
+  const requisitos = leerJson(requisitosRuta);
+  const surefire = leerSurefire(path.join(raiz, 'backend', 'target', 'surefire-reports'));
+  const cobertura = leerJacoco(path.join(raiz, 'backend', 'target', 'site', 'jacoco', 'jacoco.xml'));
+  const tiempos = leerTiempos(tiemposRuta);
+  const tareas = leerJson(tareasRuta);
+  const funcional = unirRequisitos(requisitos, resultados);
+  const baseDeDatos = resolverBaseDeDatos(sello);
 
-const informe = {
-  fecha,
-  git,
-  navegadores,
-  funcional,
-  tiempos,
-  tareas,
-  surefire,
-  cobertura,
-  allure: resultados.length
-};
+  const informe = {
+    fecha,
+    git,
+    navegadores,
+    baseDeDatos,
+    funcional,
+    tiempos,
+    tareas,
+    surefire,
+    cobertura,
+    allure: resultados.length
+  };
 
-mkdirSync(salida, { recursive: true });
-writeFileSync(path.join(salida, 'informe-evidencia.md'), markdown(informe), 'utf8');
-writeFileSync(path.join(salida, 'informe-evidencia.html'), html(informe), 'utf8');
-generarAllure(directoriosAllure.filter((dir) => existsSync(dir)));
+  mkdirSync(salida, { recursive: true });
+  writeFileSync(path.join(salida, 'informe-evidencia.md'), markdown(informe), 'utf8');
+  writeFileSync(path.join(salida, 'informe-evidencia.html'), html(informe), 'utf8');
+  generarAllure(directoriosAllure.filter((dir) => existsSync(dir)));
+  return informe;
+}
+
+export function extraerVersionPostgres(texto) {
+  if (typeof texto !== 'string') return null;
+  const match = texto.match(/\bPostgreSQL\s+(\d+(?:\.\d+)?)/i) ?? texto.match(/^\s*(\d+(?:\.\d+)?)\s*$/);
+  return match ? match[1] : null;
+}
+
+export function leerBaseDeDatosLocal(sello) {
+  const bd = sello?.baseDeDatos;
+  const motor = typeof bd?.motor === 'string' && bd.motor.trim() !== ''
+    ? bd.motor.trim()
+    : null;
+  const versionExplicita = typeof bd?.version === 'string' && bd.version.trim() !== ''
+    ? extraerVersionPostgres(bd.version.trim())
+    : null;
+  const version = versionExplicita ?? extraerVersionPostgres(motor);
+  return {
+    motor: motor ?? 'pendiente de corrida',
+    version
+  };
+}
+
+function ejecutarConsultaAzure(args) {
+  const comando = process.platform === 'win32' ? 'cmd.exe' : 'az';
+  const argv = process.platform === 'win32' ? ['/d', '/s', '/c', 'az.cmd', ...args] : args;
+  return execFileSync(comando, argv, {
+    cwd: raiz,
+    encoding: 'utf8',
+    timeout: 45_000,
+    stdio: ['ignore', 'pipe', 'ignore']
+  });
+}
+
+export function consultarProduccionAzure(
+  grupo = (process.env.YAIKU_AZURE_PG_RG?.trim() || AZURE_PG_RG_DEFECTO),
+  servidor = (process.env.YAIKU_AZURE_PG_NAME?.trim() || AZURE_PG_NOMBRE_DEFECTO),
+  ejecutor = ejecutarConsultaAzure
+) {
+  if (!NOMBRE_AZURE_VALIDO.test(grupo) || !NOMBRE_AZURE_VALIDO.test(servidor)) {
+    return { texto: 'sin verificar', version: null };
+  }
+  const args = [
+    'postgres', 'flexible-server', 'show',
+    '--resource-group', grupo,
+    '--name', servidor,
+    '-o', 'json'
+  ];
+  try {
+    const crudo = ejecutor(args);
+    const dato = JSON.parse(crudo);
+    const mayor = dato?.version == null ? '' : String(dato.version).trim();
+    const menor = dato?.minorVersion == null ? '' : String(dato.minorVersion).trim();
+    if (!mayor) return { texto: 'sin verificar', version: null };
+    const version = menor ? `${mayor}.${menor}` : mayor;
+    const detalles = [dato?.name, dato?.location, dato?.state ? `estado ${dato.state}` : null]
+      .filter((parte) => typeof parte === 'string' && parte.trim() !== '');
+    const sufijo = detalles.length > 0 ? ` (Azure Flexible Server: ${detalles.join(', ')})` : '';
+    return { texto: `PostgreSQL ${version}${sufijo}`, version };
+  } catch {
+    return { texto: 'sin verificar', version: null };
+  }
+}
+
+export function calcularParidadMotor(versionLocal, versionProduccion) {
+  if (!versionLocal || !versionProduccion) return 'sin verificar';
+  const partesLocal = versionLocal.split('.');
+  const partesProduccion = versionProduccion.split('.');
+  if (partesLocal[0] !== partesProduccion[0]) {
+    return `difiere en versión mayor (local ${versionLocal} vs producción ${versionProduccion})`;
+  }
+  if (partesLocal.length < 2 || partesProduccion.length < 2) {
+    return `misma versión mayor (local ${versionLocal} vs producción ${versionProduccion}; menor sin verificar)`;
+  }
+  if (partesLocal[1] !== partesProduccion[1]) {
+    return `difiere en versión menor (local ${versionLocal} vs producción ${versionProduccion})`;
+  }
+  return `coincide (${versionLocal} == ${versionProduccion})`;
+}
+
+export function resolverBaseDeDatos(sello, consultorProduccion = consultarProduccionAzure) {
+  const local = leerBaseDeDatosLocal(sello);
+  const produccion = consultorProduccion();
+  return {
+    motor: local.motor,
+    version: local.version,
+    produccion: produccion.texto,
+    versionProduccion: produccion.version,
+    paridad: calcularParidadMotor(local.version, produccion.version)
+  };
+}
 
 function leerJson(ruta) {
   if (!existsSync(ruta)) return null;
@@ -230,13 +329,21 @@ function generarAllure(directorios) {
   }
 }
 
-function markdown(dato) {
+export function markdown(dato) {
+  const bd = dato.baseDeDatos ?? {
+    motor: 'pendiente de corrida',
+    produccion: 'sin verificar',
+    paridad: 'sin verificar'
+  };
   const lineas = [
     '# Evidencia Yaiku',
     '',
     `- Fecha: ${dato.fecha}`,
     `- Git: ${dato.git}`,
     `- Navegadores: ${dato.navegadores.join(', ')}`,
+    `- Base de datos (evidencia): ${bd.motor}`,
+    `- Base de datos (producción): ${bd.produccion}`,
+    `- Paridad de motor: ${bd.paridad}`,
     '',
     '## Cumplimiento funcional',
     '',
@@ -304,4 +411,8 @@ function html(dato) {
 <body><pre>${cuerpo}</pre></body>
 </html>
 `;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  generarInforme();
 }
