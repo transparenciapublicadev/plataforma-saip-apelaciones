@@ -8,17 +8,19 @@ import bcrypt from 'bcryptjs';
 import { exigirBaseLocalDePrueba } from './src/support/base-de-datos';
 import { claveE2e } from './src/support/clave';
 import { cuentasE2e } from './src/support/cuentas';
+import { ejecutablePg, registrarMotorEnSello, resolverPgBin, resolverPgData } from './src/support/postgres-local';
 
-const PG_BIN = 'C:\\Program Files\\PostgreSQL\\19\\bin';
+const PG_BIN = resolverPgBin();
 const PUERTO = 55434;
-const DATA = path.join(process.env.TEMP ?? '', 'yaiku-e2e-pg');
+const DATA = resolverPgData();
 const BASE = 'yaiku_e2e_local';
 const USUARIO = 'yaiku_e2e';
 const API = 'http://127.0.0.1:18080';
 const runtime = path.resolve(import.meta.dirname, '.runtime');
+const selloRuta = path.resolve(import.meta.dirname, 'evidencia', 'sello.json');
 
 function ejecutable(nombre: string): string {
-  return path.join(PG_BIN, `${nombre}.exe`);
+  return ejecutablePg(PG_BIN, nombre);
 }
 
 function ejecutar(comando: string, args: string[]): Promise<void> {
@@ -38,7 +40,7 @@ async function postgresResponde(): Promise<boolean> {
   });
 }
 
-async function prepararPostgres(): Promise<void> {
+async function prepararPostgres(): Promise<string> {
   await mkdir(runtime, { recursive: true });
   try {
     await access(path.join(DATA, 'PG_VERSION'));
@@ -63,10 +65,13 @@ async function prepararPostgres(): Promise<void> {
   const admin = new Client({ host: '127.0.0.1', port: PUERTO, user: USUARIO, database: 'postgres' });
   await admin.connect();
   try {
+    const versionRes = await admin.query<{ version: string }>('SELECT version()');
+    const motor = versionRes.rows[0]?.version?.trim() ?? '';
     const existente = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [BASE]);
     if (existente.rowCount === 0) {
       await admin.query(`CREATE DATABASE ${BASE}`);
     }
+    return motor;
   } finally {
     await admin.end();
   }
@@ -216,7 +221,8 @@ export default async function globalSetup(): Promise<void> {
   const token = randomBytes(24).toString('hex');
   let pid: number | undefined;
   try {
-    await prepararPostgres();
+    const motor = await prepararPostgres();
+    await registrarMotorEnSello(selloRuta, motor);
     pid = await arrancarBackend(token);
     await esperarApi();
     await sembrar(clave);
@@ -225,7 +231,8 @@ export default async function globalSetup(): Promise<void> {
       apiUrl: `${API}/api`,
       tokenReloj: token,
       backendPid: pid,
-      pgData: DATA
+      pgData: DATA,
+      pgBin: PG_BIN
     }));
   } catch (error) {
     await detener(pid);

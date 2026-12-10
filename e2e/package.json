@@ -5,7 +5,7 @@
   "scripts": {
     "test": "playwright test",
     "test:humo": "playwright test src/smoke/login-por-rol.spec.ts",
-    "test:guardia": "node --experimental-strip-types --test test/base-de-datos.test.ts test/clave.test.ts",
+    "test:guardia": "node --experimental-strip-types --test test/base-de-datos.test.ts test/clave.test.ts test/postgres-local.test.ts",
     "report": "playwright show-report"
   },
   "devDependencies": {
