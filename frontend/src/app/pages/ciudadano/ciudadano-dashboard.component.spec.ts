@@ -405,27 +405,33 @@ describe('Panel ciudadano — consultas y presentación verificables', () => {
   });
 
   it('mantiene los días de respuesta de la entidad al seleccionar un plazo ampliado', () => {
-    const ampliada = { ...request(10006, 'EN_REVISION'), plazoAmpliado: true, diasRestantes: 60 };
-    find.mockReturnValue(of([ampliada]));
-    detalle.mockReturnValue(of({
-      id: 10006,
-      ampliacionesPlazo: [{
-        id: 4, solicitudId: 10006, estadoAmpliacion: 'NOTIFICADA',
-        fechaLimiteOriginal: '2026-12-04', fechaLimiteAmpliada: '2027-02-04',
-        cronograma: [{
-          id: 1, ampliacionId: 4, numeroEntrega: 1, descripcion: 'Primer bloque',
-          fechaProgramada: hoyLima(), estado: 'ENTREGADA', fechaEntregaReal: hoyLima(),
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-06T17:00:00.000Z'));
+    try {
+      const ampliada = { ...request(10006, 'EN_REVISION'), plazoAmpliado: true, diasRestantes: 60 };
+      find.mockReturnValue(of([ampliada]));
+      detalle.mockReturnValue(of({
+        id: 10006,
+        ampliacionesPlazo: [{
+          id: 4, solicitudId: 10006, estadoAmpliacion: 'NOTIFICADA',
+          fechaLimiteOriginal: '2026-12-04', fechaLimiteAmpliada: '2027-02-04',
+          cronograma: [{
+            id: 1, ampliacionId: 4, numeroEntrega: 1, descripcion: 'Primer bloque',
+            fechaProgramada: hoyLima(), estado: 'ENTREGADA', fechaEntregaReal: hoyLima(),
+          }],
         }],
-      }],
-    }));
-    fixture.detectChanges();
-    fixture.detectChanges();
-    const principal = component.solicitudPrincipal();
-    expect(component.filaUrgencia(principal!)).toMatchObject({
-      value: 60, unit: 'días háb. para que la entidad responda',
-    });
-    expect(component.accionPrincipal()?.metricValue).toBe('15');
-    expect(component.accionPrincipal()?.metricUnit).toBe('días hábiles para apelar');
+      }));
+      fixture.detectChanges();
+      fixture.detectChanges();
+      const principal = component.solicitudPrincipal();
+      expect(component.filaUrgencia(principal!)).toMatchObject({
+        value: 60, unit: 'días háb. para que la entidad responda',
+      });
+      expect(component.accionPrincipal()?.metricValue).toBe('15');
+      expect(component.accionPrincipal()?.metricUnit).toBe('días hábiles para apelar');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('muestra el plazo prolongado dentro del plazo de la entidad, sin un paso aparte', () => {
