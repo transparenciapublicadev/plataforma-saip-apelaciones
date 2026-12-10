@@ -11,4 +11,5 @@
 !src/main/**
 src/main/resources/db/seed/**
 src/main/resources/application-ci.properties
+src/main/resources/application-e2e.properties
 src/main/resources/application-staging.properties
